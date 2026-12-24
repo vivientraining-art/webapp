@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Étude Flanker — passations reçues</title>
+<style>
+  :root{
+    --forest:#1F3A2D; --pine:#2F5240; --sand:#F2EDE2; --linen:#FBF8F1;
+    --ink:#22302A; --muted:#6E7B73; --terra:#C26B4A; --terra-deep:#A85535;
+    --line:#DDD4C3; --alerte:#B23A22; --ok:#2F7D3D;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--ink);
+    background:var(--sand);line-height:1.5;padding:18px}
+  .boite{max-width:1100px;margin:0 auto}
+  .etroit{max-width:420px;margin:8vh auto}
+  h1{font-size:1.5rem;color:var(--forest);margin-bottom:.3rem}
+  h2{font-size:1.1rem;color:var(--forest);margin:1.4rem 0 .5rem}
+  p{margin-bottom:.6rem}
+  .muted{color:var(--muted);font-size:.9rem}
+  label{display:block;font-weight:600;margin:.8rem 0 .25rem;font-size:.93rem}
+  input,select{font:inherit;width:100%;padding:.65rem .7rem;border:1px solid var(--line);
+    border-radius:9px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--pine);box-shadow:0 0 0 3px rgba(47,82,64,.18)}
+  button{font:inherit;font-weight:700;border:none;border-radius:10px;padding:.7rem 1.1rem;
+    cursor:pointer;background:var(--terra);color:#fff}
+  button:hover{background:var(--terra-deep)}
+  button[disabled]{opacity:.45;cursor:default}
+  button.doux{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  button.doux:hover{border-color:var(--pine);background:#fff}
+  .panneau{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .barre{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+  .barre > div{flex:1 1 150px}
+  .barre label{margin-top:0}
+  table{border-collapse:collapse;width:100%;font-size:.88rem}
+  th,td{padding:.45rem .5rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:nowrap}
+  th{font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700}
+  tbody tr:hover{background:var(--linen)}
+  .tag{display:inline-block;font-size:.72rem;font-weight:700;border-radius:999px;padding:.08rem .5rem}
+  .tag.test{background:#FBEEE9;color:var(--terra-deep)}
+  .tag.reel{background:#EAF3EC;color:var(--ok)}
+  .tag.doublon{background:#FBEEE9;color:var(--alerte);margin-left:.3rem}
+  .pb{color:var(--alerte);font-weight:700}
+  .err{color:var(--alerte);font-weight:600;margin-top:.5rem;min-height:1.2em}
+  .defile{overflow-x:auto}
+  #qr{margin-top:.8rem}
+  #qr table{border-collapse:collapse;width:auto}
+  #qr td{padding:0;border:none;width:5px;height:5px}
+  .encart{background:var(--linen);border:1px solid var(--line);border-radius:10px;padding:.8rem .9rem;margin:.7rem 0}
+  .cacher{display:none}
+</style>
+</head>
+<body>
+
+<!-- ================= connexion ================= -->
+<div class="boite etroit" id="vueConnexion">
+  <div class="panneau">
+    <h1>Étude Flanker</h1>
+    <p class="muted">Accès réservé. Connecte-toi avec le compte créé dans le projet Supabase de l'étude.</p>
+    <label for="email">Adresse e-mail</label>
+    <input id="email" type="email" autocomplete="username">
+    <label for="mdp">Mot de passe</label>
+    <input id="mdp" type="password" autocomplete="current-password">
+    <div class="err" id="errConnexion"></div>
+    <button id="btnConnexion" style="width:100%;margin-top:1rem">Se connecter</button>
+  </div>
+</div>
+
+<!-- ================= tableau de bord ================= -->
+<div class="boite cacher" id="vueDonnees">
+  <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+    <h1>Passations reçues</h1>
+    <button class="doux" id="btnDeconnexion">Se déconnecter</button>
+  </div>
+
+  <div class="panneau">
+    <div class="barre">
+      <div>
+        <label for="filtreMode">Données</label>
+        <select id="filtreMode">
+          <option value="reel">Étude (réelles)</option>
+          <option value="test">Essais (mode test)</option>
+          <option value="tous">Toutes</option>
+        </select>
+      </div>
+      <div>
+        <label for="filtreCode">Participant</label>
+        <select id="filtreCode"><option value="">Tous</option></select>
+      </div>
+      <div style="flex:0 0 auto">
+        <button id="btnRafraichir">Rafraîchir</button>
+      </div>
+      <div style="flex:0 0 auto">
+        <button id="btnCsv">Exporter en CSV (une ligne par essai)</button>
+      </div>
+    </div>
+    <div id="resume" class="muted"></div>
+    <div class="err" id="errDonnees"></div>
+  </div>
+
+  <div class="panneau">
+    <div class="defile"><table>
+      <thead><tr>
+        <th>Reçue le</th><th>Participant</th><th>Semaine</th><th>Moment</th>
+        <th>Essais</th><th>Sans réponse</th><th>Sorties de page</th>
+        <th>Appareil</th><th>Version</th><th></th>
+      </tr></thead>
+      <tbody id="lignes"></tbody>
+    </table></div>
+  </div>
+
+  <div class="panneau">
+    <h2>QR code de la clé d'étude</h2>
+    <p class="muted">Tape ta clé ci-dessous pour en faire un QR code à montrer aux participants :
+      ils n'auront rien à saisir. La clé <b>reste dans ce navigateur</b>, elle n'est envoyée nulle part
+      et n'est pas enregistrée. Referme cette page et elle disparaît.</p>
+    <div class="barre">
+      <div>
+        <label for="champQr">Clé d'étude</label>
+        <input id="champQr" type="text" autocomplete="off" spellcheck="false" placeholder="la clé que tu as mise dans la base">
+      </div>
+      <div style="flex:0 0 auto"><button class="doux" id="btnQr">Afficher le QR code</button></div>
+      <div style="flex:0 0 auto"><button class="doux cacher" id="btnImprimerQr">Imprimer</button></div>
+    </div>
+    <div id="qr"></div>
+    <div class="err" id="errQr"></div>
+  </div>
+</div>
+
+<script src="vendor/qrcode-generator-1.4.4/qrcode.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   Page privée du chercheur : liste des passations reçues et export CSV.
+
+   Elle parle au projet Supabase DÉDIÉ À L'ÉTUDE, jamais à celui de
+   l'association. Elle n'affiche que des codes participants ; aucun nom
+   n'existe dans cette base.
+
+   La connexion se fait avec un compte e-mail + mot de passe. Le jeton
+   obtenu est gardé dans sessionStorage : il disparaît à la fermeture de
+   l'onglet. Aucun mot de passe n'est écrit dans ce fichier.
+   ===================================================================== */
+
+const ETUDE_URL = 'https://VOTRE-PROJET-ETUDE.supabase.co';
+const ETUDE_KEY = 'VOTRE_CLE_PUBLIQUE_ETUDE';
+const CONFIGURE = !ETUDE_URL.includes('VOTRE-PROJET');
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const MOMENTS = {
+  familiarisation_1: 'Familiarisation 1', familiarisation_2: 'Familiarisation 2',
+  pre: 'Pré', post: 'Post'
+};
+
+let jeton = null;
+let passations = [];
+
+/* ------------------------------------------------------------------ */
+async function api(chemin, options) {
+  options = options || {};
+  const r = await fetch(ETUDE_URL + chemin, Object.assign({}, options, {
+    headers: Object.assign({
+      'apikey': ETUDE_KEY,
+      'Content-Type': 'application/json'
+    }, jeton ? { 'Authorization': 'Bearer ' + jeton } : {}, options.headers || {})
+  }));
+  const txt = await r.text();
+  if (!r.ok) {
+    let msg = txt;
+    try { const j = JSON.parse(txt); msg = j.message || j.error_description || j.msg || txt; } catch (e) {}
+    const err = new Error(msg); err.http = r.status; throw err;
+  }
+  return { corps: txt ? JSON.parse(txt) : null, entetes: r.headers };
+}
+
+/* ------------------------------------------------------------------
+   Connexion
+   ------------------------------------------------------------------ */
+async function connecter() {
+  const err = $('#errConnexion');
+  err.textContent = '';
+  if (!CONFIGURE) { err.textContent = 'Page non configurée : il manque l\'adresse du projet d\'étude.'; return; }
+  const email = $('#email').value.trim(), mdp = $('#mdp').value;
+  if (!email || !mdp) { err.textContent = 'Remplis les deux champs.'; return; }
+  $('#btnConnexion').disabled = true;
+  try {
+    const { corps } = await api('/auth/v1/token?grant_type=password', {
+      method: 'POST', body: JSON.stringify({ email: email, password: mdp })
+    });
+    jeton = corps.access_token;
+    try { sessionStorage.setItem('flanker-jeton', jeton); } catch (e) {}
+    $('#mdp').value = '';
+    montrerDonnees();
+    await charger();
+  } catch (e) {
+    err.textContent = /Invalid login/i.test(e.message)
+      ? 'Adresse e-mail ou mot de passe incorrect.'
+      : 'Connexion impossible : ' + e.message;
+  } finally {
+    $('#btnConnexion').disabled = false;
+  }
+}
+
+function montrerDonnees() {
+  $('#vueConnexion').classList.add('cacher');
+  $('#vueDonnees').classList.remove('cacher');
+}
+
+function deconnecter() {
+  jeton = null;
+  try { sessionStorage.removeItem('flanker-jeton'); } catch (e) {}
+  passations = [];
+  $('#lignes').innerHTML = '';
+  $('#vueDonnees').classList.add('cacher');
+  $('#vueConnexion').classList.remove('cacher');
+}
+
+/* ------------------------------------------------------------------
+   Lecture des passations
+   PostgREST ne renvoie qu'une tranche à la fois : on redemande tant
+   qu'il en reste, sinon on perdrait silencieusement des lignes.
+   ------------------------------------------------------------------ */
+async function toutLire(chemin) {
+  const PAS = 1000;
+  let debut = 0, tout = [];
+  for (;;) {
+    const { corps } = await api(chemin + (chemin.includes('?') ? '&' : '?') +
+      'limit=' + PAS + '&offset=' + debut);
+    tout = tout.concat(corps || []);
+    if (!corps || corps.length < PAS) return tout;
+    debut += PAS;
+    if (debut > 500000) return tout;        // garde-fou
+  }
+}
+
+async function charger() {
+  const err = $('#errDonnees');
+  err.textContent = '';
+  $('#resume').textContent = 'Chargement…';
+  try {
+    passations = await toutLire('/rest/v1/flanker_passations?select=*&order=recu_le.desc');
+    const codes = [...new Set(passations.map(p => p.code_participant))].sort();
+    $('#filtreCode').innerHTML = '<option value="">Tous</option>' +
+      codes.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+    await compterEssais();
+    afficher();
+  } catch (e) {
+    $('#resume').textContent = '';
+    if (e.http === 401) { err.textContent = 'Session expirée, reconnecte-toi.'; deconnecter(); }
+    else err.textContent = 'Lecture impossible : ' + e.message;
+  }
+}
+
+/* Compte des essais par passation, et repérage de ce qui cloche.
+   On ne juge pas la performance : on signale seulement ce qui pourrait
+   rendre une passation inutilisable. */
+async function compterEssais() {
+  const essais = await toutLire('/rest/v1/flanker_essais?select=passation_id,phase,sans_reponse');
+  const par = {};
+  essais.forEach(e => {
+    const o = par[e.passation_id] || (par[e.passation_id] = { total: 0, test: 0, sans: 0 });
+    o.total++;
+    if (e.phase === 'test') { o.test++; if (e.sans_reponse) o.sans++; }
+  });
+  passations.forEach(p => { p._c = par[p.id] || { total: 0, test: 0, sans: 0 }; });
+}
+
+function filtrees() {
+  const mode = $('#filtreMode').value, code = $('#filtreCode').value;
+  return passations.filter(p =>
+    (mode === 'tous' || (mode === 'test' ? p.est_test : !p.est_test)) &&
+    (!code || p.code_participant === code));
+}
+
+function afficher() {
+  const l = filtrees();
+  $('#lignes').innerHTML = l.length ? l.map(ligne).join('') :
+    '<tr><td colspan="10" class="muted">Aucune passation pour ce filtre.</td></tr>';
+
+  const complets = l.filter(p => p._c.test === 120).length;
+  const doublons = l.filter(p => p.doublon_signale).length;
+  $('#resume').innerHTML =
+    '<b>' + l.length + '</b> passation' + (l.length > 1 ? 's' : '') + ' · ' +
+    '<b>' + complets + '</b> complète' + (complets > 1 ? 's' : '') + ' (120 essais de test) · ' +
+    '<b>' + [...new Set(l.map(p => p.code_participant))].length + '</b> participant(s)' +
+    (doublons ? ' · <span class="pb">' + doublons + ' doublon(s) signalé(s)</span>' : '');
+}
+
+function ligne(p) {
+  const c = p._c, pbs = [];
+  if (c.test !== 120) pbs.push(c.test + ' essais de test au lieu de 120');
+  if (p.page_quittee) pbs.push('page quittée');
+  if (c.sans > 12) pbs.push(c.sans + ' sans réponse');
+  if (p.rotations_portrait) pbs.push('téléphone tourné en cours de route');
+
+  return '<tr>' +
+    '<td>' + esc(new Date(p.recu_le).toLocaleString('fr-FR')) + '</td>' +
+    '<td><b>' + esc(p.code_participant) + '</b>' +
+      (p.doublon_signale ? '<span class="tag doublon">doublon</span>' : '') + '</td>' +
+    '<td>' + p.semaine + '</td>' +
+    '<td>' + esc(MOMENTS[p.moment] || p.moment) + '</td>' +
+    '<td' + (c.test !== 120 ? ' class="pb"' : '') + '>' + c.test + ' / 120</td>' +
+    '<td' + (c.sans > 12 ? ' class="pb"' : '') + '>' + c.sans + '</td>' +
+    '<td' + (p.sorties_page ? ' class="pb"' : '') + '>' + p.sorties_page +
+      (p.ms_hors_page ? ' (' + Math.round(p.ms_hors_page / 1000) + ' s)' : '') + '</td>' +
+    '<td>' + esc(p.navigateur || '—') + '</td>' +
+    '<td>' + esc(p.version_test) + ' <span class="tag ' + (p.est_test ? 'test">test' : 'reel">étude') + '</span></td>' +
+    '<td>' + (pbs.length ? '<span class="pb" title="' + esc(pbs.join(' · ')) + '">⚠ ' + esc(pbs[0]) + '</span>' : '') + '</td>' +
+    '</tr>';
+}
+
+/* ------------------------------------------------------------------
+   Export CSV : une ligne par essai, aucune donnée retirée.
+   ------------------------------------------------------------------ */
+const COLONNES = [
+  'code_participant', 'semaine', 'moment', 'passation_id', 'est_test', 'doublon_signale',
+  'debut_le', 'fin_le', 'recu_le', 'version_test', 'graine',
+  'phase', 'essai', 'bloc', 'type', 'cible', 'flanqueurs',
+  'reponse', 'correct', 'tr_ms', 'sans_reponse',
+  'duree_fixation_ms', 'appuis_anticipes', 'page_cachee', 'onset_ms',
+  'appareil', 'navigateur', 'plateforme', 'ecran_largeur', 'ecran_hauteur',
+  'pixels_par_point', 'largeur_fleches_px',
+  'page_quittee', 'sorties_page', 'ms_hors_page', 'rotations_portrait'
+];
+
+function champ(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? '1' : '0';
+  const s = String(v);
+  return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+async function exporterCsv() {
+  const btn = $('#btnCsv');
+  const err = $('#errDonnees');
+  err.textContent = '';
+  btn.disabled = true;
+  const avant = btn.textContent;
+  btn.textContent = 'Préparation…';
+  try {
+    const garder = new Set(filtrees().map(p => p.id));
+    const parId = {}; filtrees().forEach(p => { parId[p.id] = p; });
+
+    const essais = await toutLire('/rest/v1/flanker_essais?select=*&order=passation_id.asc,phase.desc,essai.asc');
+    const lignes = [COLONNES.join(',')];
+    let n = 0;
+    essais.forEach(e => {
+      if (!garder.has(e.passation_id)) return;
+      const p = parId[e.passation_id];
+      n++;
+      lignes.push(COLONNES.map(c => {
+        if (c === 'passation_id') return champ(p.id);
+        if (Object.prototype.hasOwnProperty.call(e, c)) return champ(e[c]);
+        return champ(p[c]);
+      }).join(','));
+    });
+
+    if (!n) { err.textContent = 'Aucun essai à exporter pour ce filtre.'; return; }
+
+    const mode = $('#filtreMode').value;
+    const nom = 'flanker_' + mode + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+    telecharger(nom, lignes.join('\r\n'));
+    $('#resume').innerHTML += ' · <span style="color:var(--ok)"><b>' + n + '</b> essais exportés</span>';
+  } catch (e) {
+    err.textContent = 'Export impossible : ' + e.message;
+  } finally {
+    btn.disabled = false; btn.textContent = avant;
+  }
+}
+
+function telecharger(nom, contenu) {
+  const blob = new Blob(['\ufeff' + contenu], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nom;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/* ------------------------------------------------------------------
+   QR code de la clé d'étude — fabriqué ici, dans ce navigateur.
+   ------------------------------------------------------------------ */
+function afficherQr() {
+  const err = $('#errQr'); err.textContent = '';
+  const cle = $('#champQr').value.trim();
+  const zone = $('#qr');
+  if (!cle) { zone.innerHTML = ''; $('#btnImprimerQr').classList.add('cacher'); err.textContent = 'Saisis la clé.'; return; }
+
+  // L'adresse de la page de passation, déduite de celle-ci.
+  const base = location.href.replace(/flanker-export\.html.*$/, 'flanker.html');
+  const lien = base + '#cle=' + encodeURIComponent(cle);
+
+  try {
+    const qr = qrcode(0, 'M');        // version automatique, correction moyenne
+    qr.addData(lien);
+    qr.make();
+    zone.innerHTML =
+      '<div class="encart"><p style="margin:0" class="muted">À scanner avec l\'appareil photo du téléphone. ' +
+      'Le participant arrive directement sur l\'écran « Qui passe le test ? ».</p></div>' +
+      qr.createTableTag(5, 12) +
+      '<p class="muted" style="margin-top:.6rem">Ce QR contient la clé : traite-le comme la clé elle-même, ' +
+      'ne le publie pas et ne l\'envoie pas par message.</p>';
+    $('#btnImprimerQr').classList.remove('cacher');
+  } catch (e) {
+    zone.innerHTML = '';
+    err.textContent = 'QR impossible à fabriquer (clé trop longue ?) : ' + e.message;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+function demarrer() {
+  if (!CONFIGURE) $('#errConnexion').textContent = 'Page non configurée : il manque l\'adresse du projet d\'étude.';
+
+  $('#btnConnexion').addEventListener('click', connecter);
+  $('#mdp').addEventListener('keydown', e => { if (e.key === 'Enter') connecter(); });
+  $('#btnDeconnexion').addEventListener('click', deconnecter);
+  $('#btnRafraichir').addEventListener('click', charger);
+  $('#btnCsv').addEventListener('click', exporterCsv);
+  $('#filtreMode').addEventListener('change', afficher);
+  $('#filtreCode').addEventListener('change', afficher);
+  $('#btnQr').addEventListener('click', afficherQr);
+  $('#btnImprimerQr').addEventListener('click', () => window.print());
+
+  let repris = null;
+  try { repris = sessionStorage.getItem('flanker-jeton'); } catch (e) {}
+  if (repris) { jeton = repris; montrerDonnees(); charger(); }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
+else demarrer();
+</script>
+</body>
+</html>
