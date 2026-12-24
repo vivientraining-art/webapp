@@ -1,6 +1,6 @@
 # Tâche de Flanker — guide complet
 
-Version du test : **flanker-1.0.0** (affichée en bas de l'écran de passation,
+Version du test : **flanker-1.1.0** (affichée en bas de l'écran de passation,
 et enregistrée sur chaque ligne de données).
 
 ---
@@ -68,10 +68,12 @@ exemple `ardoise-citron-balise-47`. Une vingtaine de caractères suffit.
    values ('cle_etude', 'ardoise-citron-balise-47')
    ```
 
-   **2.3 — tes effectifs.** Remplace les trois `15` par le nombre de
-   personnes de chaque groupe, en prenant large :
+   **2.3 — tes effectifs.** Ils sont déjà posés : Milly 12, Boutigny 13,
+   Gironville 12, soit 37 codes (`M01`–`M12`, `B01`–`B13`, `G01`–`G12`).
+   Si quelqu'un arrive en cours de route, change le nombre de la ligne
+   concernée et relance le script :
    ```sql
-   select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 15) as g
+   select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 12) as g
    ```
    La première lettre du code dit le groupe : `M` pour Milly, `B` pour
    Boutigny, `G` pour Gironville. Tu n'as donc aucune liste de codes à
@@ -133,6 +135,13 @@ saisir de plus — ton créneau de 5 minutes est déjà assez serré comme ça �
 et aucune erreur d'étiquetage n'est possible.
 
 La lettre révèle le cours, jamais la condition faite ce jour-là.
+
+**La liste déroulante est classée par cours.** Un participant de Milly
+ouvre la liste et trouve ses codes sous l'intertitre « Milly — lundi »,
+sans avoir à parcourir les 37. C'est ce qui évite qu'il choisisse, un peu
+pressé, le code de quelqu'un d'autre. Garde quand même le réflexe de
+donner à chacun **une carte avec son code dessus** le jour de la
+familiarisation.
 
 | Groupe | Créneau | Familiarisation | Semaines 1, 2, 3 | Rattrapage |
 |---|---|---|---|---|
@@ -376,6 +385,8 @@ passation**, une fois sur iPhone (Safari) et une fois sur Android (Chrome).
 - [ ] Vérifier que la colonne `est_test` vaut **1** (tant que tu n'as pas donné
       le feu vert).
 - [ ] Vérifier que la colonne `groupe` est bien remplie, et avec le bon groupe.
+- [ ] Ouvrir la liste des codes sur le téléphone : les trois cours doivent
+      apparaître comme trois sections distinctes.
 - [ ] Vérifier le taux de **bonnes réponses** affiché : ton protocole exclut
       une passation sous 70 %.
 

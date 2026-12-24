@@ -230,7 +230,7 @@
      l'étude. Le modèle est enregistré avec les données.
    ===================================================================== */
 
-const VERSION = 'flanker-1.0.0';
+const VERSION = 'flanker-1.1.0';
 
 /* L'adresse et la clé publique du projet d'étude.
    Cette clé-ci n'est PAS un secret : c'est l'identifiant public du
@@ -584,10 +584,45 @@ async function etapeCle(cle, silencieux) {
   }
 }
 
+const NOMS_GROUPES = {
+  milly: 'Milly — lundi',
+  boutigny: 'Boutigny — mardi',
+  gironville: 'Gironville — jeudi'
+};
+
 function remplirCodes() {
   const sel = $('#champCode');
-  sel.innerHTML = '<option value="">— choisir —</option>' +
-    contexte.codes.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+
+  // La base peut renvoyer de simples codes ('M01') ou des objets
+  // ({ code: 'M01', groupe: 'milly' }). On accepte les deux : la page
+  // continue de marcher quel que soit l'ordre dans lequel la base et
+  // la page sont mises à jour, et avec un contexte hors ligne ancien.
+  const liste = (contexte.codes || []).map(c =>
+    (c && typeof c === 'object') ? { code: c.code, groupe: c.groupe || '' }
+                                 : { code: c, groupe: '' });
+
+  // Classement par cours : un participant ne parcourt que les codes du
+  // sien, ce qui réduit le risque qu'il en choisisse un autre.
+  const parGroupe = new Map();
+  liste.forEach(c => {
+    if (!parGroupe.has(c.groupe)) parGroupe.set(c.groupe, []);
+    parGroupe.get(c.groupe).push(c.code);
+  });
+
+  const option = (code) => '<option value="' + esc(code) + '">' + esc(code) + '</option>';
+  let html = '<option value="">— choisir —</option>';
+
+  if (parGroupe.size <= 1) {
+    // Aucun groupe renseigné : liste simple, comme avant.
+    liste.forEach(c => { html += option(c.code); });
+  } else {
+    Array.from(parGroupe.keys()).sort().forEach(g => {
+      html += '<optgroup label="' + esc(NOMS_GROUPES[g] || g || 'Autres') + '">';
+      parGroupe.get(g).forEach(code => { html += option(code); });
+      html += '</optgroup>';
+    });
+  }
+  sel.innerHTML = html;
 }
 
 /* ===================================================================
