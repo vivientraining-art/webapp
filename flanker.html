@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Tâche de Flanker — étude</title>
+<style>
+  /* ------------------------------------------------------------------
+     Deux univers visuels volontairement différents :
+       • les écrans d'accueil reprennent les couleurs de l'application ;
+       • l'écran de la tâche est gris neutre, flèches noires, rien d'autre.
+     Pour un test de temps de réaction, la sobriété n'est pas une question
+     de goût : toute couleur ou tout élément décoratif en périphérie
+     capte l'attention et ajoute du bruit dans les mesures.
+     ------------------------------------------------------------------ */
+  :root{
+    --forest:#1F3A2D; --pine:#2F5240; --sand:#F2EDE2; --linen:#FBF8F1;
+    --ink:#22302A; --muted:#6E7B73; --terra:#C26B4A; --terra-deep:#A85535;
+    --line:#DDD4C3; --alerte:#B23A22; --ok:#2F7D3D;
+    --gris-tache:#EDEDED; --noir-tache:#111111;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden}
+  body{
+    font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    color:var(--ink);background:var(--sand);
+    -webkit-font-smoothing:antialiased;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    touch-action:manipulation;overscroll-behavior:none;
+  }
+  /* Pas de police chargée depuis Internet : une police qui arrive en
+     retard décalerait l'affichage des tout premiers essais. */
+
+  .page{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:max(18px,env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));display:none}
+  .page.on{display:block}
+  .boite{max-width:620px;margin:0 auto;padding-bottom:20px}
+  h1{font-size:1.45rem;line-height:1.2;margin-bottom:.5rem;color:var(--forest)}
+  h2{font-size:1.1rem;margin:1.2rem 0 .4rem;color:var(--forest)}
+  p{line-height:1.55;margin-bottom:.7rem}
+  .muted{color:var(--muted);font-size:.9rem}
+  label{display:block;font-weight:600;margin:.9rem 0 .3rem;font-size:.95rem}
+  input,select{font:inherit;font-size:1.05rem;width:100%;padding:.75rem .8rem;
+    border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--pine);box-shadow:0 0 0 3px rgba(47,82,64,.18)}
+  button{font:inherit;font-weight:700;font-size:1.05rem;border:none;border-radius:12px;
+    padding:.9rem 1.2rem;cursor:pointer;background:var(--terra);color:#fff;width:100%;margin-top:1rem}
+  button:active{filter:brightness(.93)}
+  button[disabled]{opacity:.45}
+  button.doux{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .encart{background:var(--linen);border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;margin:.9rem 0}
+  .encart.alerte{background:#FBEEE9;border-color:#E4BFB2}
+  .encart.vert{background:#EAF3EC;border-color:#BFD9C5}
+  .err{color:var(--alerte);font-weight:600;margin-top:.6rem;min-height:1.2em}
+  ul{margin:.3rem 0 .8rem 1.1rem;line-height:1.6}
+
+  /* ---------------- la scène de la tâche ---------------- */
+  #scene{position:fixed;inset:0;background:var(--gris-tache);display:none;touch-action:none}
+  #scene.on{display:block}
+  #zoneStim{position:absolute;left:0;right:0;top:0;bottom:34%;display:flex;align-items:center;justify-content:center}
+  /* Les 5 images possibles sont dessinées une fois pour toutes au
+     démarrage et superposées ici. Au moment de l'essai, on ne fait que
+     rendre l'une d'elles visible : aucun calcul de mise en page, donc
+     aucun retard imprévisible au moment qui compte. */
+  #zoneStim svg{position:absolute;width:min(88vw,640px);height:auto;visibility:hidden}
+  #zoneStim svg .trait{fill:var(--noir-tache)}
+  #messageTache{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
+    text-align:center;font-size:clamp(1.3rem,5vw,2rem);font-weight:700;color:var(--noir-tache);
+    visibility:hidden;padding:0 20px;line-height:1.35}
+  .rep{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));height:30%;width:42%;
+    background:#FFFFFF;border:2px solid #9A9A9A;border-radius:18px;margin:0;padding:0;
+    display:flex;align-items:center;justify-content:center;touch-action:none}
+  .rep:active{background:#DCDCDC}
+  #btnG{left:max(14px,env(safe-area-inset-left))}
+  #btnD{right:max(14px,env(safe-area-inset-right))}
+  .rep svg{width:34%;max-width:70px;height:auto;fill:#333}
+
+  #overlayRotation{position:fixed;inset:0;background:var(--forest);color:#F4F0E6;
+    display:none;align-items:center;justify-content:center;text-align:center;padding:30px;z-index:60}
+  #overlayRotation.on{display:flex}
+  #overlayRotation div{max-width:380px}
+  #overlayRotation .pivot{font-size:3.4rem;display:block;margin-bottom:.6rem}
+
+  #bandeauMode{position:fixed;top:0;left:0;right:0;z-index:70;background:var(--terra-deep);color:#fff;
+    text-align:center;font-size:.78rem;font-weight:700;letter-spacing:.06em;padding:3px;display:none}
+  #bandeauMode.on{display:block}
+  #version{position:fixed;bottom:2px;right:6px;z-index:70;font-size:.65rem;color:var(--muted);pointer-events:none}
+  #scene.on ~ #version{color:#B0B0B0}
+</style>
+</head>
+<body>
+
+<div id="bandeauMode"></div>
+
+<!-- =============== 1. clé d'étude =============== -->
+<section class="page on" id="pageCle">
+  <div class="boite">
+    <h1>Étude — tâche de Flanker</h1>
+    <p>Cette page sert à une étude de recherche. Elle ne demande ni nom, ni adresse e-mail, ni date de naissance.</p>
+    <div class="encart">
+      <p style="margin:0"><b>Première fois sur ce téléphone ?</b> Scanne le QR code fourni par le coach : la clé se remplira toute seule. Sinon, saisis-la à la main ci-dessous.</p>
+    </div>
+    <label for="champCle">Clé d'étude</label>
+    <input id="champCle" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="clé fournie par le coach">
+    <div class="err" id="errCle"></div>
+    <button id="btnCle">Valider</button>
+  </div>
+</section>
+
+<!-- =============== 2. identification =============== -->
+<section class="page" id="pageId">
+  <div class="boite">
+    <h1>Qui passe le test ?</h1>
+    <label for="champCode">Code participant</label>
+    <select id="champCode"><option value="">— choisir —</option></select>
+    <div class="muted" id="noteCodes"></div>
+    <label for="champSemaine">Semaine</label>
+    <select id="champSemaine">
+      <option value="0">Semaine 0</option><option value="1">Semaine 1</option>
+      <option value="2">Semaine 2</option><option value="3">Semaine 3</option>
+    </select>
+    <label for="champMoment">Moment</label>
+    <select id="champMoment">
+      <option value="familiarisation_1">Familiarisation 1</option>
+      <option value="familiarisation_2">Familiarisation 2</option>
+      <option value="pre">Pré</option>
+      <option value="post">Post</option>
+    </select>
+    <div class="err" id="errId"></div>
+    <button id="btnId">Continuer</button>
+    <button class="doux" id="btnRetourCle">Changer de clé d'étude</button>
+  </div>
+</section>
+
+<!-- =============== 3. confirmation =============== -->
+<section class="page" id="pageConfirm">
+  <div class="boite">
+    <h1>On vérifie</h1>
+    <div class="encart" id="recapConfirm"></div>
+    <div id="alerteDoublon"></div>
+    <p>Est-ce bien exact ?</p>
+    <button id="btnConfirmOui">Oui, c'est bien ça</button>
+    <button class="doux" id="btnConfirmNon">Non, corriger</button>
+  </div>
+</section>
+
+<!-- =============== 4. consignes =============== -->
+<section class="page" id="pageConsignes">
+  <div class="boite">
+    <h1>Avant de commencer</h1>
+    <div class="encart alerte">
+      <p style="margin:0"><b>Mets ton téléphone en mode « Ne pas déranger ».</b> Un appel ou une notification pendant le test rend la passation inutilisable.</p>
+    </div>
+    <ul>
+      <li>Tiens le téléphone <b>à l'horizontale</b>, à deux mains.</li>
+      <li>Pose tes deux pouces sur les gros boutons du bas.</li>
+      <li>Installe-toi au calme, le test dure environ <b>6 minutes</b>.</li>
+    </ul>
+    <h2>Ce qu'on te demande</h2>
+    <p>Cinq flèches apparaissent au centre de l'écran. <b>Indiquez le sens de la flèche du milieu</b>, le plus vite possible en évitant les erreurs.</p>
+    <p>Les flèches autour n'ont aucune importance : seule celle du milieu compte. Elles pointent parfois dans l'autre sens pour te gêner, c'est normal.</p>
+    <div class="encart">
+      <p style="margin:0">Flèche du milieu vers la <b>gauche</b> → bouton de <b>gauche</b>.<br>
+      Flèche du milieu vers la <b>droite</b> → bouton de <b>droite</b>.</p>
+    </div>
+    <p>On commence par <b>12 essais pour s'entraîner</b>, où l'on te dit si c'est juste ou faux. Ensuite viennent les essais du test, sans retour.</p>
+    <div class="err" id="errConsignes"></div>
+    <button id="btnDemarrer">Commencer l'entraînement</button>
+  </div>
+</section>
+
+<!-- =============== 5. fin =============== -->
+<section class="page" id="pageFin">
+  <div class="boite">
+    <h1>Merci, c'est terminé.</h1>
+    <div id="etatEnvoi"></div>
+    <div id="zoneSauvegarde"></div>
+  </div>
+</section>
+
+<!-- =============== la tâche =============== -->
+<div id="scene">
+  <div id="zoneStim"></div>
+  <div id="messageTache"></div>
+  <button class="rep" id="btnG" aria-label="Gauche"></button>
+  <button class="rep" id="btnD" aria-label="Droite"></button>
+</div>
+
+<div id="overlayRotation">
+  <div>
+    <span class="pivot">⟳</span>
+    <p style="font-size:1.2rem;font-weight:700;margin-bottom:.4rem">Tourne ton téléphone</p>
+    <p style="margin:0">Le test se passe à l'horizontale, téléphone tenu à deux mains.</p>
+  </div>
+</div>
+
+<div id="version"></div>
+
+<!-- jsPsych 8.5.0 — fichiers embarqués dans le dépôt, rien n'est chargé
+     depuis Internet (voir vendor/jspsych-8.5.0/PROVENANCE.md). -->
+<script src="vendor/jspsych-8.5.0/jspsych.js"></script>
+<script src="vendor/jspsych-8.5.0/plugin-html-button-response.js"></script>
+<script src="flanker-sequence.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   TÂCHE DE FLANKER À FLÈCHES — page de passation
+   ---------------------------------------------------------------------
+   Déroulé : clé d'étude → identification → confirmation → consignes →
+   12 essais d'entraînement avec retour → 120 essais de test avec une
+   pause après le 60e → fin.
+
+   CE QUI VIENT DE jsPsych (version 8.5.0, embarquée) :
+     l'enchaînement des essais, l'horloge des délais, la collecte des
+     données. Le chronométrage n'est pas réécrit ici.
+
+   CE QUI EST FAIT À LA MAIN, ET POURQUOI :
+     les cinq images possibles et les deux boutons sont dessinés une
+     seule fois au démarrage, hors de la zone que jsPsych redessine.
+     Pendant un essai, afficher les flèches ne coûte donc qu'un
+     changement de visibilité : pas de création d'éléments, pas de
+     recalcul de mise en page au moment précis où l'on démarre le chrono.
+
+   CE QUI N'EST PAS MESURABLE DEPUIS UN NAVIGATEUR :
+     le délai entre le doigt qui touche la vitre et l'instant où le code
+     l'apprend. Il dépend du téléphone (souvent 20 à 80 ms) et s'ajoute à
+     tous les temps de réaction d'une même passation. D'où la règle :
+     un participant garde le même téléphone d'un bout à l'autre de
+     l'étude. Le modèle est enregistré avec les données.
+   ===================================================================== */
+
+const VERSION = 'flanker-1.0.0';
+
+/* L'adresse et la clé publique du projet d'étude.
+   Cette clé-ci n'est PAS un secret : c'est l'identifiant public du
+   projet, visible par tout le monde, et c'est prévu ainsi. Elle ne donne
+   aucun droit par elle-même : la base n'autorise, pour cette clé, que
+   l'appel des trois fonctions d'ajout. Lire, modifier ou supprimer est
+   refusé côté base (voir supabase-etude-flanker.sql).
+   La clé d'ÉTUDE, elle, n'est écrite nulle part dans ce fichier. */
+const ETUDE_URL = 'https://VOTRE-PROJET-ETUDE.supabase.co';
+const ETUDE_KEY = 'VOTRE_CLE_PUBLIQUE_ETUDE';
+
+const CONFIGURE = !ETUDE_URL.includes('VOTRE-PROJET');
+
+const ST_CLE      = 'flanker-cle';
+const ST_ATTENTE  = 'flanker-en-attente';
+const ST_CONTEXTE = 'flanker-contexte';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const MOMENTS = {
+  familiarisation_1: 'Familiarisation 1', familiarisation_2: 'Familiarisation 2',
+  pre: 'Pré', post: 'Post'
+};
+
+let cleEtude = null;
+let contexte = { mode: 'test', codes: [] };
+let passation = null;      // la passation en cours
+let jsPsychInstance = null;
+
+/* ===================================================================
+   Stockage local — tolérant à tout
+   Safari peut refuser ou vider le stockage local. On ne doit jamais
+   s'arrêter à cause de ça : on continue, et on compte sur l'envoi
+   réseau + l'export de sauvegarde.
+   =================================================================== */
+function lire(cle, defaut) {
+  try { const v = localStorage.getItem(cle); return v == null ? defaut : JSON.parse(v); }
+  catch (e) { return defaut; }
+}
+function ecrire(cle, valeur) {
+  try { localStorage.setItem(cle, JSON.stringify(valeur)); return true; }
+  catch (e) { return false; }
+}
+function effacer(cle) { try { localStorage.removeItem(cle); } catch (e) {} }
+
+/* ===================================================================
+   Le dessin des flèches
+   =================================================================== */
+const L_CASE = 80, ECART = 40, N_FLECHES = 5;
+const LARGEUR = N_FLECHES * L_CASE + (N_FLECHES - 1) * ECART;  // 560
+const HAUTEUR = 120;
+
+function uneFleche(sens, x) {
+  // Flèche pleine pointant à droite, dessinée dans une case de 80 × 120.
+  const d = 'M 4 48 L 46 48 L 46 26 L 76 60 L 46 94 L 46 72 L 4 72 Z';
+  const t = sens === 'droite'
+    ? 'translate(' + x + ',0)'
+    : 'translate(' + (x + L_CASE) + ',0) scale(-1,1)';
+  return '<path class="trait" d="' + d + '" transform="' + t + '"/>';
+}
+
+function imageFleches(cible, flanqueurs) {
+  let s = '';
+  for (let i = 0; i < N_FLECHES; i++) {
+    s += uneFleche(i === 2 ? cible : flanqueurs, i * (L_CASE + ECART));
+  }
+  return '<svg viewBox="0 0 ' + LARGEUR + ' ' + HAUTEUR + '" aria-hidden="true">' + s + '</svg>';
+}
+
+function imageCroix() {
+  const cx = LARGEUR / 2, cy = HAUTEUR / 2, b = 26, e = 8;
+  return '<svg viewBox="0 0 ' + LARGEUR + ' ' + HAUTEUR + '" aria-hidden="true">' +
+    '<rect class="trait" x="' + (cx - b) + '" y="' + (cy - e / 2) + '" width="' + (b * 2) + '" height="' + e + '"/>' +
+    '<rect class="trait" x="' + (cx - e / 2) + '" y="' + (cy - b) + '" width="' + e + '" height="' + (b * 2) + '"/>' +
+    '</svg>';
+}
+
+function chevronBouton(sens) {
+  // Même convention que uneFleche() : le tracé de base pointe à DROITE,
+  // et on le retourne pour obtenir la gauche. Les deux doivent suivre la
+  // même règle, sinon les boutons se retrouvent inversés.
+  const d = 'M 90 50 L 45 12 L 45 36 L 8 36 L 8 64 L 45 64 L 45 88 Z';
+  const t = sens === 'droite' ? '' : 'translate(100,0) scale(-1,1)';
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + d + '" transform="' + t + '"/></svg>';
+}
+
+/* La scène : les images sont créées une fois, puis seulement montrées
+   ou cachées. SCENE.montrer() est l'opération la plus critique de toute
+   la page — elle doit rester aussi courte que possible. */
+const SCENE = {
+  images: {}, visible: null, onAppui: null,
+  preparer() {
+    const z = $('#zoneStim');
+    const cles = {
+      croix: imageCroix(),
+      'congruent-gauche':   imageFleches('gauche', 'gauche'),
+      'congruent-droite':   imageFleches('droite', 'droite'),
+      'incongruent-gauche': imageFleches('gauche', 'droite'),
+      'incongruent-droite': imageFleches('droite', 'gauche')
+    };
+    z.innerHTML = Object.values(cles).join('');
+    Object.keys(cles).forEach((k, i) => { this.images[k] = z.children[i]; });
+    $('#btnG').innerHTML = chevronBouton('gauche');
+    $('#btnD').innerHTML = chevronBouton('droite');
+  },
+  montrer(nom) {
+    if (this.visible) this.visible.style.visibility = 'hidden';
+    this.visible = nom ? this.images[nom] : null;
+    if (this.visible) this.visible.style.visibility = 'visible';
+  },
+  message(txt) {
+    const m = $('#messageTache');
+    if (txt == null) { m.style.visibility = 'hidden'; return; }
+    m.textContent = txt;
+    m.style.visibility = 'visible';
+  },
+  largeurReelle() {
+    const s = this.images['congruent-gauche'];
+    return s ? Math.round(s.getBoundingClientRect().width) : null;
+  }
+};
+
+/* Instant de l'appui.
+   e.timeStamp est posé par le navigateur quand l'événement est créé,
+   donc plus tôt — et plus fidèlement — que performance.now() lu dans le
+   gestionnaire. On s'en sert quand il est crédible, et on note dans les
+   données laquelle des deux horloges a servi, pour pouvoir le vérifier
+   après coup plutôt que d'avoir à le croire. */
+function instantAppui(e) {
+  const maintenant = performance.now();
+  const ts = e.timeStamp;
+  if (typeof ts === 'number' && isFinite(ts) && ts > 0 &&
+      ts <= maintenant + 1 && (maintenant - ts) < 1000) {
+    return { t: ts, source: 'evenement' };
+  }
+  return { t: maintenant, source: 'gestionnaire' };
+}
+
+function brancherBoutons() {
+  const poser = (el, cote) => {
+    el.addEventListener('pointerdown', (e) => {
+      const i = instantAppui(e);
+      if (SCENE.onAppui) SCENE.onAppui(cote, i.t, i.source);
+    }, { passive: true });
+    // Empêche le zoom par double appui et la sélection, sans gêner pointerdown.
+    el.addEventListener('touchend', (e) => e.preventDefault());
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  };
+  poser($('#btnG'), 'gauche');
+  poser($('#btnD'), 'droite');
+}
+
+/* ===================================================================
+   Le greffon d'essai pour jsPsych
+   =================================================================== */
+const PT = jsPsychModule.ParameterType;
+
+function EssaiFlanker(jsPsych) { this.jsPsych = jsPsych; }
+
+EssaiFlanker.info = {
+  name: 'flanker-essai',
+  version: '1.0.0',
+  parameters: {
+    phase:            { type: PT.STRING },
+    essai:            { type: PT.INT },
+    bloc:             { type: PT.INT, default: 1 },
+    congruence:       { type: PT.STRING },
+    cible:            { type: PT.STRING },
+    flanqueurs:       { type: PT.STRING },
+    duree_fixation:   { type: PT.INT },
+    retour:           { type: PT.BOOL, default: false },
+    limite:           { type: PT.INT, default: 2000 },
+    blanc:            { type: PT.INT, default: 500 }
+  },
+  data: {
+    phase: { type: PT.STRING }, essai: { type: PT.INT }, bloc: { type: PT.INT },
+    type: { type: PT.STRING }, cible: { type: PT.STRING }, flanqueurs: { type: PT.STRING },
+    reponse: { type: PT.STRING }, correct: { type: PT.BOOL }, tr_ms: { type: PT.FLOAT },
+    sans_reponse: { type: PT.BOOL }, duree_fixation_ms: { type: PT.INT },
+    appuis_anticipes: { type: PT.INT }, page_cachee: { type: PT.BOOL },
+    onset_ms: { type: PT.FLOAT }, source_horloge: { type: PT.STRING }
+  }
+};
+
+EssaiFlanker.prototype.trial = function (display_element, trial) {
+  const api = this.jsPsych.pluginAPI;
+  const fin = this.jsPsych.finishTrial.bind(this.jsPsych);
+
+  let t0 = null;               // instant d'affichage réel des flèches
+  let termine = false;
+  let anticipes = 0;
+  let cachee = document.hidden;
+  let horloge = null;
+
+  const surVisibilite = () => { if (document.hidden) cachee = true; };
+  document.addEventListener('visibilitychange', surVisibilite);
+
+  const conclure = (cote, rt, src) => {
+    SCENE.montrer(null);
+    api.clearAllTimeouts();
+    SCENE.onAppui = null;
+
+    const correct = cote === null ? null : (cote === trial.cible);
+    const donnees = {
+      phase: trial.phase, essai: trial.essai, bloc: trial.bloc,
+      type: trial.congruence, cible: trial.cible, flanqueurs: trial.flanqueurs,
+      reponse: cote, correct: correct,
+      tr_ms: rt === null ? null : Math.round(rt * 100) / 100,
+      sans_reponse: cote === null,
+      duree_fixation_ms: trial.duree_fixation,
+      appuis_anticipes: anticipes,
+      page_cachee: cachee,
+      onset_ms: t0 === null ? null : Math.round((t0 - passation.t_origine) * 100) / 100,
+      source_horloge: src || null
+    };
+
+    const suite = () => {
+      document.removeEventListener('visibilitychange', surVisibilite);
+      enregistrerEssai(donnees);        // écriture locale, pendant l'écran vide
+      fin(donnees);
+    };
+
+    if (trial.retour) {
+      SCENE.message(cote === null ? 'Trop lent' : (correct ? 'Juste' : 'Faux'));
+      api.setTimeout(() => { SCENE.message(null); api.setTimeout(suite, trial.blanc); }, 600);
+    } else {
+      api.setTimeout(suite, trial.blanc);
+    }
+  };
+
+  SCENE.onAppui = (cote, quand, src) => {
+    if (t0 === null) { anticipes++; return; }   // appui avant les flèches : compté, pas retenu
+    if (termine) return;
+    termine = true;
+    horloge = src;
+    conclure(cote, quand - t0, src);
+  };
+
+  SCENE.montrer('croix');
+
+  api.setTimeout(() => {
+    SCENE.montrer(trial.congruence + '-' + trial.cible);
+    // Deux images successives : la première s'exécute avant le dessin,
+    // la seconde juste après. C'est la meilleure approximation possible,
+    // dans un navigateur, de l'instant où les flèches sont réellement
+    // visibles à l'écran.
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      t0 = performance.now();
+      api.setTimeout(() => {
+        if (!termine) { termine = true; conclure(null, null, null); }
+      }, trial.limite);
+    }));
+  }, trial.duree_fixation);
+};
+
+/* ===================================================================
+   Écrans
+   =================================================================== */
+function page(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  if (id) $(id).classList.add('on');
+  $('#scene').classList.toggle('on', id === null);
+}
+
+function majBandeau() {
+  const b = $('#bandeauMode');
+  const test = contexte.mode !== 'reel';
+  b.classList.toggle('on', test);
+  b.textContent = test ? 'MODE TEST — CES DONNÉES NE COMPTENT PAS POUR L\'ÉTUDE' : '';
+}
+
+/* ===================================================================
+   Réseau
+   =================================================================== */
+async function appelRpc(nom, corps) {
+  if (!CONFIGURE) throw new Error('non_configure');
+  const r = await fetch(ETUDE_URL + '/rest/v1/rpc/' + nom, {
+    method: 'POST',
+    headers: {
+      'apikey': ETUDE_KEY, 'Authorization': 'Bearer ' + ETUDE_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(corps)
+  });
+  const txt = await r.text();
+  if (!r.ok) {
+    let msg = txt;
+    try { msg = (JSON.parse(txt).message) || txt; } catch (e) {}
+    const err = new Error(msg); err.http = r.status; throw err;
+  }
+  return txt ? JSON.parse(txt) : null;
+}
+
+/* ===================================================================
+   1) Clé d'étude
+   =================================================================== */
+function cleDepuisUrl() {
+  const h = location.hash || '', q = location.search || '';
+  let m = h.match(/[#&]cle=([^&]+)/) || q.match(/[?&]cle=([^&]+)/);
+  if (!m) return null;
+  let v = null;
+  try { v = decodeURIComponent(m[1]); } catch (e) { v = m[1]; }
+  // On retire immédiatement la clé de la barre d'adresse : elle ne doit
+  // pas rester dans l'historique ni dans une capture d'écran.
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  return v;
+}
+
+async function validerCle(cle) {
+  const ctx = await appelRpc('flanker_contexte', { p_cle: cle });
+  contexte = { mode: ctx.mode, codes: ctx.codes || [] };
+  ecrire(ST_CONTEXTE, contexte);
+  return contexte;
+}
+
+async function etapeCle(cle, silencieux) {
+  const err = $('#errCle');
+  err.textContent = '';
+  if (!cle) { err.textContent = 'Saisis la clé d\'étude.'; return false; }
+  $('#btnCle').disabled = true;
+  try {
+    await validerCle(cle);
+    cleEtude = cle;
+    ecrire(ST_CLE, cle);
+    majBandeau();
+    remplirCodes();
+    page('#pageId');
+    return true;
+  } catch (e) {
+    if (/cle_invalide/.test(e.message)) {
+      err.textContent = 'Cette clé n\'est pas la bonne. Demande au coach.';
+      effacer(ST_CLE);
+    } else if (!navigator.onLine || /fetch|network|Failed/i.test(e.message)) {
+      // Hors ligne : on accepte une clé déjà validée sur ce téléphone.
+      const dejaVue = lire(ST_CLE, null), ctxCache = lire(ST_CONTEXTE, null);
+      if (dejaVue === cle && ctxCache) {
+        cleEtude = cle; contexte = ctxCache;
+        majBandeau(); remplirCodes(); page('#pageId');
+        $('#noteCodes').textContent = 'Hors ligne : la liste des codes vient de ce téléphone.';
+        return true;
+      }
+      err.textContent = 'Pas de connexion. La première fois, il faut du réseau pour valider la clé.';
+    } else {
+      err.textContent = 'Erreur : ' + e.message;
+    }
+    return false;
+  } finally {
+    $('#btnCle').disabled = false;
+  }
+}
+
+function remplirCodes() {
+  const sel = $('#champCode');
+  sel.innerHTML = '<option value="">— choisir —</option>' +
+    contexte.codes.map(c => '<option value="' + esc(c) + '">' + esc(c) + '</option>').join('');
+}
+
+/* ===================================================================
+   2) Identification + confirmation
+   =================================================================== */
+async function etapeId() {
+  const code = $('#champCode').value;
+  const semaine = parseInt($('#champSemaine').value, 10);
+  const moment = $('#champMoment').value;
+  const err = $('#errId');
+  err.textContent = '';
+  if (!code) { err.textContent = 'Choisis ton code participant.'; return; }
+
+  $('#recapConfirm').innerHTML =
+    '<div style="font-size:1.5rem;font-weight:700;line-height:1.3">' + esc(code) + '</div>' +
+    '<div style="margin-top:.3rem">Semaine ' + semaine + ' · ' + esc(MOMENTS[moment]) + '</div>';
+
+  const zone = $('#alerteDoublon');
+  zone.innerHTML = '';
+  try {
+    const n = await appelRpc('flanker_deja_passe',
+      { p_cle: cleEtude, p_code: code, p_semaine: semaine, p_moment: moment });
+    if (n > 0) {
+      zone.innerHTML = '<div class="encart alerte"><p style="margin:0"><b>Attention : ' +
+        'cette passation existe déjà.</b><br>' + esc(code) + ' a déjà fait « semaine ' + semaine +
+        ' · ' + esc(MOMENTS[moment]) + ' »' + (n > 1 ? ' (' + n + ' fois)' : '') + '. ' +
+        'Si tu continues, la première est <b>conservée</b> : rien ne sera écrasé, mais la nouvelle ' +
+        'sera signalée comme doublon. Vérifie la semaine et le moment avant de continuer.</p></div>';
+    }
+  } catch (e) {
+    zone.innerHTML = '<div class="encart"><p style="margin:0" class="muted">Pas de réseau : ' +
+      'impossible de vérifier si cette passation existe déjà.</p></div>';
+  }
+
+  passation = {
+    id: uuid(), code_participant: code, semaine: semaine, moment: moment,
+    version_test: VERSION, graine: (Math.random() * 4294967295) >>> 0,
+    essais: []
+  };
+  page('#pageConfirm');
+}
+
+function uuid() {
+  if (crypto && crypto.randomUUID) return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+}
+
+/* ===================================================================
+   3) Orientation, veille, sorties de page
+   =================================================================== */
+let verrouVeille = null;
+let enTache = false;
+
+function estPortrait() {
+  return window.innerHeight > window.innerWidth;
+}
+function verifierOrientation() {
+  const mauvais = estPortrait();
+  $('#overlayRotation').classList.toggle('on', mauvais);
+  if (mauvais && enTache && passation) passation.rotations_portrait++;
+}
+
+async function demanderVeille() {
+  try {
+    if ('wakeLock' in navigator) verrouVeille = await navigator.wakeLock.request('screen');
+  } catch (e) { verrouVeille = null; }
+}
+async function relacherVeille() {
+  try { if (verrouVeille) { await verrouVeille.release(); verrouVeille = null; } } catch (e) {}
+}
+
+let cacheeDepuis = null;
+function surVisibiliteGlobale() {
+  if (!enTache || !passation) return;
+  if (document.hidden) {
+    cacheeDepuis = Date.now();
+    passation.sorties_page++;
+    passation.page_quittee = true;
+  } else {
+    if (cacheeDepuis) passation.ms_hors_page += Date.now() - cacheeDepuis;
+    cacheeDepuis = null;
+    if (verrouVeille === null) demanderVeille();   // le verrou saute quand on quitte la page
+  }
+}
+
+/* ===================================================================
+   4) La tâche
+   =================================================================== */
+function enregistrerEssai(d) {
+  passation.essais.push(d);
+  sauverLocal();
+}
+
+function sauverLocal() {
+  const attente = lire(ST_ATTENTE, []);
+  const i = attente.findIndex(p => p.id === passation.id);
+  const copie = Object.assign({}, passation);
+  delete copie.t_origine;
+  if (i >= 0) attente[i] = copie; else attente.push(copie);
+  ecrire(ST_ATTENTE, attente);
+}
+
+async function lancerTache() {
+  const errC = $('#errConsignes');
+  errC.textContent = '';
+
+  const sequence = FLANKER_SEQUENCE.sequenceTest(passation.graine);
+  const entrainement = FLANKER_SEQUENCE.sequenceEntrainement(passation.graine);
+
+  // Garde-fou : une séquence non conforme ne doit jamais être présentée.
+  const vT = FLANKER_SEQUENCE.verifier(sequence, 30, 2);
+  const vE = FLANKER_SEQUENCE.verifier(entrainement, 3, 1);
+  if (!vT.ok || !vE.ok) {
+    errC.textContent = 'Problème interne de préparation du test. Préviens le coach (ne commence pas).';
+    return;
+  }
+
+  try { await document.documentElement.requestFullscreen(); } catch (e) {}
+  await demanderVeille();
+
+  const rnd = FLANKER_SEQUENCE.tirage(passation.graine ^ 0x5bf03635);
+
+  passation.debut_le = new Date().toISOString();
+  passation.t_origine = performance.now();
+  passation.page_quittee = false;
+  passation.sorties_page = 0;
+  passation.ms_hors_page = 0;
+  passation.rotations_portrait = 0;
+  passation.appareil = navigator.userAgent || null;
+  passation.navigateur = decrireNavigateur();
+  passation.plateforme = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || null;
+  passation.ecran_largeur = window.screen ? window.screen.width : null;
+  passation.ecran_hauteur = window.screen ? window.screen.height : null;
+  passation.pixels_par_point = window.devicePixelRatio || null;
+
+  enTache = true;
+  page(null);
+
+  jsPsychInstance = jsPsychModule.initJsPsych({
+    display_element: document.getElementById('jspsychCache'),
+    on_finish: terminerTache
+  });
+
+  const essaiVers = (e, retour) => ({
+    type: EssaiFlanker,
+    phase: e.phase, essai: e.essai, bloc: e.bloc,
+    congruence: e.type,
+    cible: e.cible, flanqueurs: e.flanqueurs,
+    duree_fixation: FLANKER_SEQUENCE.dureeFixation(rnd),
+    retour: retour
+  });
+
+  const ligne = [];
+
+  ligne.push(ecranMessage('L\'entraînement commence.<br><br>12 essais, avec « juste » ou « faux » après chaque réponse.', 'Je suis prêt'));
+  entrainement.forEach(e => ligne.push(essaiVers(e, true)));
+  ligne.push(ecranMessage('Fin de l\'entraînement.<br><br>Le test commence : il n\'y aura plus de retour.<br>Le plus vite possible, en évitant les erreurs.', 'Commencer le test'));
+  sequence.slice(0, 60).forEach(e => ligne.push(essaiVers(e, false)));
+  ligne.push(ecranMessage('Petite pause.<br><br>Reprends quand tu es prêt.', 'Continuer'));
+  sequence.slice(60).forEach(e => ligne.push(essaiVers(e, false)));
+
+  jsPsychInstance.run(ligne);
+
+  setTimeout(() => { passation.largeur_fleches_px = SCENE.largeurReelle(); }, 50);
+}
+
+/* Les écrans de texte entre les blocs utilisent le greffon standard de
+   jsPsych, affiché dans la scène. */
+function ecranMessage(html, bouton) {
+  return {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: '',
+    choices: [bouton],
+    on_start: () => { SCENE.montrer(null); SCENE.message(null); },
+    on_load: () => {
+      const z = $('#messageTache');
+      z.innerHTML = html +
+        '<div style="margin-top:1.4rem"><button type="button" id="btnSuite" style="width:auto;padding:.8rem 2rem;background:#333">' +
+        esc(bouton) + '</button></div>';
+      z.style.visibility = 'visible';
+      $('#btnSuite').addEventListener('click', () => {
+        z.style.visibility = 'hidden'; z.innerHTML = '';
+        const b = document.querySelector('#jspsychCache button');
+        if (b) b.click();
+      }, { once: true });
+    }
+  };
+}
+
+function decrireNavigateur() {
+  const ua = navigator.userAgent || '';
+  let nom = 'inconnu';
+  if (/CriOS/.test(ua)) nom = 'Chrome iOS';
+  else if (/FxiOS/.test(ua)) nom = 'Firefox iOS';
+  else if (/EdgiOS|Edg\//.test(ua)) nom = 'Edge';
+  else if (/Chrome\//.test(ua)) nom = 'Chrome';
+  else if (/Firefox\//.test(ua)) nom = 'Firefox';
+  else if (/Safari\//.test(ua)) nom = 'Safari';
+  const v = ua.match(/(?:CriOS|FxiOS|EdgiOS|Edg|Chrome|Firefox|Version)\/(\d+(?:\.\d+)?)/);
+  return nom + (v ? ' ' + v[1] : '');
+}
+
+/* ===================================================================
+   5) Fin : envoi, confirmation, sauvegarde
+   =================================================================== */
+async function terminerTache() {
+  enTache = false;
+  passation.fin_le = new Date().toISOString();
+  if (passation.largeur_fleches_px == null) passation.largeur_fleches_px = SCENE.largeurReelle();
+  sauverLocal();
+
+  SCENE.montrer(null); SCENE.message(null);
+  try { if (document.fullscreenElement) await document.exitFullscreen(); } catch (e) {}
+  await relacherVeille();
+
+  page('#pageFin');
+  $('#etatEnvoi').innerHTML = '<div class="encart"><p style="margin:0">Envoi des données en cours…</p></div>';
+  montrerSauvegarde(passation);
+
+  const res = await envoyerAvecReprises(passation);
+  afficherResultatEnvoi(res);
+}
+
+async function envoyerAvecReprises(p) {
+  const attentes = [0, 1000, 2000, 4000, 8000, 16000];
+  let derniere = null;
+  for (let i = 0; i < attentes.length; i++) {
+    if (attentes[i]) await new Promise(r => setTimeout(r, attentes[i]));
+    try {
+      const meta = Object.assign({}, p); delete meta.essais; delete meta.t_origine;
+      const rep = await appelRpc('flanker_enregistrer',
+        { p_cle: cleEtude, p_passation: meta, p_essais: p.essais });
+      return { ok: true, reponse: rep, tentatives: i + 1 };
+    } catch (e) {
+      derniere = e;
+      // Une clé refusée ou un code inconnu ne s'arrangeront pas en
+      // réessayant : inutile de faire patienter.
+      if (/cle_invalide|code_participant_inconnu|nombre_essais_invalide/.test(e.message)) break;
+    }
+  }
+  return { ok: false, erreur: derniere, tentatives: attentes.length };
+}
+
+function afficherResultatEnvoi(res) {
+  const z = $('#etatEnvoi');
+  if (res.ok) {
+    // Confirmation reçue : c'est seulement maintenant qu'on s'autorise
+    // à retirer la passation de la file d'attente du téléphone.
+    const attente = lire(ST_ATTENTE, []).filter(x => x.id !== passation.id);
+    ecrire(ST_ATTENTE, attente);
+
+    const r = res.reponse || {};
+    let h = '<div class="encart vert"><p style="margin:0;font-size:1.1rem">' +
+      '<b style="color:var(--ok)">✓ Données reçues et enregistrées.</b></p>' +
+      '<p style="margin:.4rem 0 0" class="muted">Tu peux fermer la page.</p></div>';
+    if (r.est_test) {
+      h += '<div class="encart alerte"><p style="margin:0">Enregistré en <b>mode test</b> : ' +
+        'ces données ne comptent pas pour l\'étude.</p></div>';
+    }
+    if (r.doublon) {
+      h += '<div class="encart alerte"><p style="margin:0">Une passation existait déjà pour ce code, ' +
+        'cette semaine et ce moment. <b>La première a été conservée</b> ; celle-ci est signalée ' +
+        'comme doublon. Préviens le coach.</p></div>';
+    }
+    z.innerHTML = h;
+  } else {
+    const cause = res.erreur && /cle_invalide/.test(res.erreur.message)
+      ? 'La clé d\'étude a été refusée.'
+      : res.erreur && /code_participant_inconnu/.test(res.erreur.message)
+      ? 'Ce code participant n\'est pas dans la liste de l\'étude.'
+      : 'Pas de connexion, ou le serveur n\'a pas répondu.';
+    z.innerHTML = '<div class="encart alerte">' +
+      '<p style="margin:0;font-size:1.15rem;font-weight:700;color:var(--alerte)">' +
+      'Ne fermez pas la page et prévenez le coach.</p>' +
+      '<p style="margin:.5rem 0 0">Les réponses sont bien enregistrées sur ce téléphone, mais ' +
+      'elles n\'ont pas pu être envoyées. ' + esc(cause) + '</p>' +
+      '<p style="margin:.5rem 0 0" class="muted">Essais effectués : ' + passation.essais.length + '. ' +
+      'Tentatives d\'envoi : ' + res.tentatives + '.</p></div>' +
+      '<button id="btnReessayer">Réessayer l\'envoi</button>';
+    $('#btnReessayer').addEventListener('click', async () => {
+      $('#btnReessayer').disabled = true;
+      $('#etatEnvoi').innerHTML = '<div class="encart"><p style="margin:0">Nouvel essai…</p></div>';
+      montrerSauvegarde(passation);
+      afficherResultatEnvoi(await envoyerAvecReprises(passation));
+    });
+  }
+}
+
+/* Export de sauvegarde, proposé après CHAQUE passation, qu'elle soit
+   partie ou non. C'est le filet si le téléphone perd son stockage. */
+function montrerSauvegarde(p) {
+  const nom = 'flanker_' + p.code_participant + '_S' + p.semaine + '_' + p.moment;
+  $('#zoneSauvegarde').innerHTML =
+    '<h2>Sauvegarde</h2>' +
+    '<p class="muted">Deux fichiers identiques dans leur contenu : le CSV s\'ouvre dans un tableur, ' +
+    'le JSON contient tout, sans aucune perte. À garder si l\'envoi a échoué.</p>' +
+    '<button class="doux" id="btnCsv">Télécharger le CSV</button>' +
+    '<button class="doux" id="btnJson">Télécharger le JSON</button>';
+  $('#btnCsv').addEventListener('click', () => telecharger(nom + '.csv', versCsv([p]), 'text/csv'));
+  $('#btnJson').addEventListener('click', () => telecharger(nom + '.json', JSON.stringify(p, null, 2), 'application/json'));
+}
+
+function telecharger(nom, contenu, type) {
+  try {
+    const blob = new Blob(['\ufeff' + contenu], { type: type + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  } catch (e) {
+    alert('Téléchargement impossible sur ce navigateur. Préviens le coach sans fermer la page.');
+  }
+}
+
+const COLONNES = [
+  'code_participant', 'semaine', 'moment', 'passation_id', 'est_test_local',
+  'debut_le', 'fin_le', 'version_test', 'graine',
+  'phase', 'essai', 'bloc', 'type', 'cible', 'flanqueurs',
+  'reponse', 'correct', 'tr_ms', 'sans_reponse',
+  'duree_fixation_ms', 'appuis_anticipes', 'page_cachee', 'onset_ms', 'source_horloge',
+  'appareil', 'navigateur', 'plateforme', 'ecran_largeur', 'ecran_hauteur',
+  'pixels_par_point', 'largeur_fleches_px',
+  'page_quittee', 'sorties_page', 'ms_hors_page', 'rotations_portrait'
+];
+
+function champCsv(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? '1' : '0';
+  const s = String(v);
+  return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function versCsv(passations) {
+  const lignes = [COLONNES.join(',')];
+  passations.forEach(p => {
+    (p.essais || []).forEach(e => {
+      lignes.push(COLONNES.map(c => {
+        if (c === 'passation_id') return champCsv(p.id);
+        if (c === 'est_test_local') return champCsv(contexte.mode !== 'reel');
+        if (Object.prototype.hasOwnProperty.call(e, c)) return champCsv(e[c]);
+        return champCsv(p[c]);
+      }).join(','));
+    });
+  });
+  return lignes.join('\r\n');
+}
+
+/* ===================================================================
+   6) Passations restées en attente
+   =================================================================== */
+async function renvoyerEnAttente() {
+  const attente = lire(ST_ATTENTE, []);
+  if (!attente.length || !cleEtude || !CONFIGURE) return;
+  const restantes = [];
+  for (const p of attente) {
+    if (!p.fin_le) { restantes.push(p); continue; }   // passation interrompue : on la garde
+    try {
+      const meta = Object.assign({}, p); delete meta.essais;
+      await appelRpc('flanker_enregistrer', { p_cle: cleEtude, p_passation: meta, p_essais: p.essais });
+    } catch (e) { restantes.push(p); }
+  }
+  ecrire(ST_ATTENTE, restantes);
+  if (attente.length !== restantes.length) {
+    const n = attente.length - restantes.length;
+    $('#errCle').style.color = 'var(--ok)';
+    $('#errCle').textContent = n + ' passation' + (n > 1 ? 's' : '') + ' en attente ' +
+      (n > 1 ? 'ont' : 'a') + ' été envoyée' + (n > 1 ? 's' : '') + '.';
+  }
+}
+
+/* ===================================================================
+   Démarrage
+   =================================================================== */
+function demarrer() {
+  $('#version').textContent = VERSION;
+  SCENE.preparer();
+  brancherBoutons();
+
+  // Zone cachée réservée à jsPsych : la scène visible est pilotée à la
+  // main pour éviter toute reconstruction d'éléments pendant un essai.
+  const cache = document.createElement('div');
+  cache.id = 'jspsychCache';
+  cache.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);opacity:0;pointer-events:none';
+  document.body.appendChild(cache);
+
+  window.addEventListener('resize', verifierOrientation);
+  window.addEventListener('orientationchange', verifierOrientation);
+  document.addEventListener('visibilitychange', surVisibiliteGlobale);
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('gesturechange', e => e.preventDefault());
+  $('#scene').addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+  verifierOrientation();
+
+  if (!CONFIGURE) {
+    $('#errCle').textContent = 'Page non configurée : il manque l\'adresse du projet d\'étude.';
+  }
+
+  const ctxCache = lire(ST_CONTEXTE, null);
+  if (ctxCache) { contexte = ctxCache; majBandeau(); }
+
+  $('#btnCle').addEventListener('click', () => etapeCle($('#champCle').value.trim()));
+  $('#champCle').addEventListener('keydown', e => { if (e.key === 'Enter') $('#btnCle').click(); });
+  $('#btnId').addEventListener('click', etapeId);
+  $('#btnRetourCle').addEventListener('click', () => { effacer(ST_CLE); page('#pageCle'); });
+  $('#btnConfirmOui').addEventListener('click', () => page('#pageConsignes'));
+  $('#btnConfirmNon').addEventListener('click', () => page('#pageId'));
+  $('#btnDemarrer').addEventListener('click', lancerTache);
+
+  const depuisQr = cleDepuisUrl();
+  const memorisee = lire(ST_CLE, null);
+  const cle = depuisQr || memorisee;
+  if (cle) {
+    // On ne recopie PAS la clé dans le champ visible : l'écran est sauté
+    // de toute façon, et une clé affichée à l'écran est une clé qui finit
+    // sur une capture d'écran.
+    etapeCle(cle, true).then(ok => { if (ok) renvoyerEnAttente(); });
+  }
+}
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
+else demarrer();
+</script>
+</body>
+</html>
