@@ -301,7 +301,11 @@ begin
 
   return jsonb_build_object(
     'mode',  (select r.valeur from public.flanker_reglages r where r.cle = 'mode'),
-    'codes', coalesce((select jsonb_agg(c.code order by c.code)
+    -- Le groupe accompagne le code : la page peut ainsi classer la liste
+    -- déroulante par cours, pour qu'un participant ne parcoure que la
+    -- douzaine de codes du sien. Le groupe ne dit pas la condition.
+    'codes', coalesce((select jsonb_agg(jsonb_build_object('code', c.code, 'groupe', c.groupe)
+                                        order by c.code)
                          from public.flanker_codes c where c.actif), '[]'::jsonb)
   );
 end;
