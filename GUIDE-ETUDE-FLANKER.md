@@ -78,6 +78,10 @@ exemple `ardoise-citron-balise-47`. Une vingtaine de caractères suffit.
    La première lettre du code dit le groupe : `M` pour Milly, `B` pour
    Boutigny, `G` pour Gironville. Tu n'as donc aucune liste de codes à
    tenir.
+
+   Ces trois lignes **font foi** : tout code qui n'en vient pas est
+   désactivé à chaque exécution. Tu ne peux donc pas traîner les codes
+   d'un essai précédent dans la liste que verront tes participants.
 4. Clique sur **Run**.
 5. En bas, un tableau de **dix lignes** s'affiche. **La colonne « ok » doit
    dire `true` partout.** La colonne « details » dit quoi regarder si ce

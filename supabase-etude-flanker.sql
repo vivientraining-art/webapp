@@ -210,13 +210,25 @@ on conflict (cle) do update set valeur = excluded.valeur, maj = now()
 --      Pour retirer un code :
 --        update public.flanker_codes set actif = false where code = 'M12';
 -- ------------------------------------------------------------------
-insert into public.flanker_codes (code, groupe)
-select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 12) as g
-union all
-select 'B' || lpad(g::text, 2, '0'), 'boutigny'   from generate_series(1, 13) as g
-union all
-select 'G' || lpad(g::text, 2, '0'), 'gironville' from generate_series(1, 12) as g
-on conflict (code) do update set groupe = excluded.groupe, actif = true;
+-- Les trois lignes ci-dessous font foi : tout code qui n'en vient pas est
+-- désactivé. Sans ça, les codes d'un essai précédent resteraient dans la
+-- liste déroulante du participant, et il pourrait choisir l'un d'eux.
+with attendus (code, groupe) as (
+  select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 12) as g
+  union all
+  select 'B' || lpad(g::text, 2, '0'), 'boutigny'   from generate_series(1, 13) as g
+  union all
+  select 'G' || lpad(g::text, 2, '0'), 'gironville' from generate_series(1, 12) as g
+),
+ajout as (
+  insert into public.flanker_codes (code, groupe)
+  select a.code, a.groupe from attendus a
+  on conflict (code) do update set groupe = excluded.groupe, actif = true
+  returning 1
+)
+update public.flanker_codes c set actif = false
+ where c.actif
+   and not exists (select 1 from attendus a where a.code = c.code);
 
 
 -- =====================================================================
