@@ -944,15 +944,32 @@ function renderSaisieTests() {
   const dates = Object.values(ex).map(r => r.date_test).filter(Boolean).sort();
   if (dates.length) form.elements.s_date.value = dates[dates.length - 1];
   setTimeout(renderAmrapHint, 0);
+  setTimeout(renderGripHint, 0);
   $('#saisieTests').innerHTML = SAISIE_ORDER.map(type => {
     const r = ex[type], d = r ? expandForEdit(type, r.data) : {};
     const defs = editDefs(type, r && r.data);
     const val = (k) => d[k] != null ? d[k] : (!r && type === 'amrap_cardio' && k === 'duree_min' ? 20 : null);
     return '<fieldset><legend>' + SAISIE_LABELS[type] + '<small>' + (r ? 'déjà enregistré — complète ou corrige' : 'pas encore saisi') + '</small></legend>' +
       (type === 'amrap_cardio' ? '<div id="amrapHint"></div>' : '') +
+      (type === 'grip' ? '<div id="gripHint"></div>' : '') +
       '<div class="' + (type === 'grip' ? 'grid2' : 'grid3') + '">' + defs.filter(f => f[2] !== 'checkbox').map(f => fieldHTML([type + '__' + f[0], f[1], f[2], f[3]], val(f[0]))).join('') + '</div>' +
       defs.filter(f => f[2] === 'checkbox').map(f => fieldHTML([type + '__' + f[0], f[1], f[2]], val(f[0]))).join('') + '</fieldset>';
   }).join('');
+}
+
+/* Préhension : les 3 essais permettent de mesurer la variabilité du test (deux essais à
+   trente secondes d'intervalle, aucun gain de force possible entre les deux : l'écart est
+   de la mesure, pas de la performance). Sans eux, impossible de savoir à partir de quel
+   écart un progrès est réel. Rappel non bloquant quand seul le « meilleur » est rempli. */
+function renderGripHint() {
+  const form = $('#editForm'), el = $('#gripHint'); if (!el || !form) return;
+  const v = (k) => { const f = form.elements['grip__' + k]; return f && f.value.trim() !== ''; };
+  const essais = ['essai_g1', 'essai_g2', 'essai_g3', 'essai_d1', 'essai_d2', 'essai_d3'].some(v);
+  const meilleur = ['force_main_gauche_kg', 'force_main_droite_kg'].some(v);
+  el.innerHTML = (meilleur && !essais)
+    ? '<p class="sub" style="margin:.1rem 0 .5rem">Pense aux <b>3 essais</b> : ils mesurent la fiabilité du test, ' +
+      'et le meilleur se calcule tout seul à partir d’eux (tu peux laisser les cases « meilleur » vides).</p>'
+    : '';
 }
 
 /* Séance capteur du jour : son pic de FC a presque toujours lieu pendant l'AMRAP
@@ -988,6 +1005,9 @@ function openSaisie(uid, point, date) {
   form.elements.s_uid.addEventListener('change', renderSaisieTests);
   form.elements.s_point.addEventListener('change', renderSaisieTests);
   form.elements.s_date.addEventListener('change', renderAmrapHint);
+  $('#saisieTests').addEventListener('input', (ev) => {   // rappel des 3 essais, mis à jour pendant la saisie
+    if (ev.target && /^grip__/.test(ev.target.name || '')) renderGripHint();
+  });
   renderSaisieTests();
 }
 
