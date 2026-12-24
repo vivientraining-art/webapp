@@ -86,6 +86,15 @@
         </select>
       </div>
       <div>
+        <label for="filtreGroupe">Groupe</label>
+        <select id="filtreGroupe">
+          <option value="">Tous</option>
+          <option value="milly">Milly (lundi)</option>
+          <option value="boutigny">Boutigny (mardi)</option>
+          <option value="gironville">Gironville (jeudi)</option>
+        </select>
+      </div>
+      <div>
         <label for="filtreCode">Participant</label>
         <select id="filtreCode"><option value="">Tous</option></select>
       </div>
@@ -103,8 +112,8 @@
   <div class="panneau">
     <div class="defile"><table>
       <thead><tr>
-        <th>Reçue le</th><th>Participant</th><th>Semaine</th><th>Moment</th>
-        <th>Essais</th><th>Sans réponse</th><th>Sorties de page</th>
+        <th>Reçue le</th><th>Participant</th><th>Groupe</th><th>Semaine</th><th>Moment</th>
+        <th>Essais</th><th>Bonnes rép.</th><th>Sans réponse</th><th>Sorties de page</th>
         <th>Appareil</th><th>Version</th><th></th>
       </tr></thead>
       <tbody id="lignes"></tbody>
@@ -151,6 +160,8 @@ const CONFIGURE = !ETUDE_URL.includes('VOTRE-PROJET');
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const GROUPES = { milly: 'Milly', boutigny: 'Boutigny', gironville: 'Gironville' };
 
 const MOMENTS = {
   familiarisation_1: 'Familiarisation 1', familiarisation_2: 'Familiarisation 2',
@@ -260,40 +271,57 @@ async function charger() {
    On ne juge pas la performance : on signale seulement ce qui pourrait
    rendre une passation inutilisable. */
 async function compterEssais() {
-  const essais = await toutLire('/rest/v1/flanker_essais?select=passation_id,phase,sans_reponse');
+  const essais = await toutLire('/rest/v1/flanker_essais?select=passation_id,phase,sans_reponse,correct');
   const par = {};
   essais.forEach(e => {
-    const o = par[e.passation_id] || (par[e.passation_id] = { total: 0, test: 0, sans: 0 });
+    const o = par[e.passation_id] || (par[e.passation_id] = { total: 0, test: 0, sans: 0, justes: 0 });
     o.total++;
-    if (e.phase === 'test') { o.test++; if (e.sans_reponse) o.sans++; }
+    if (e.phase === 'test') {
+      o.test++;
+      if (e.sans_reponse) o.sans++;
+      if (e.correct === true) o.justes++;
+    }
   });
-  passations.forEach(p => { p._c = par[p.id] || { total: 0, test: 0, sans: 0 }; });
+  passations.forEach(p => {
+    const c = par[p.id] || { total: 0, test: 0, sans: 0, justes: 0 };
+    // Ton protocole exclut une passation sous 70 % de bonnes réponses :
+    // c'est le seul indicateur de performance affiché ici. L'effet de
+    // congruence n'y figure pas volontairement — le voir se dessiner
+    // pendant la collecte casserait ton insu.
+    c.pct = c.test ? Math.round(1000 * c.justes / c.test) / 10 : null;
+    p._c = c;
+  });
 }
 
 function filtrees() {
-  const mode = $('#filtreMode').value, code = $('#filtreCode').value;
+  const mode = $('#filtreMode').value, code = $('#filtreCode').value,
+        groupe = $('#filtreGroupe').value;
   return passations.filter(p =>
     (mode === 'tous' || (mode === 'test' ? p.est_test : !p.est_test)) &&
+    (!groupe || p.groupe === groupe) &&
     (!code || p.code_participant === code));
 }
 
 function afficher() {
   const l = filtrees();
   $('#lignes').innerHTML = l.length ? l.map(ligne).join('') :
-    '<tr><td colspan="10" class="muted">Aucune passation pour ce filtre.</td></tr>';
+    '<tr><td colspan="12" class="muted">Aucune passation pour ce filtre.</td></tr>';
 
   const complets = l.filter(p => p._c.test === 120).length;
+  const sousSeuil = l.filter(p => p._c.pct !== null && p._c.pct < 70).length;
   const doublons = l.filter(p => p.doublon_signale).length;
   $('#resume').innerHTML =
     '<b>' + l.length + '</b> passation' + (l.length > 1 ? 's' : '') + ' · ' +
     '<b>' + complets + '</b> complète' + (complets > 1 ? 's' : '') + ' (120 essais de test) · ' +
     '<b>' + [...new Set(l.map(p => p.code_participant))].length + '</b> participant(s)' +
-    (doublons ? ' · <span class="pb">' + doublons + ' doublon(s) signalé(s)</span>' : '');
+    (doublons ? ' · <span class="pb">' + doublons + ' doublon(s) signalé(s)</span>' : '') +
+    (sousSeuil ? ' · <span class="pb">' + sousSeuil + ' sous 70 % de bonnes réponses</span>' : '');
 }
 
 function ligne(p) {
   const c = p._c, pbs = [];
   if (c.test !== 120) pbs.push(c.test + ' essais de test au lieu de 120');
+  if (c.pct !== null && c.pct < 70) pbs.push('moins de 70 % de bonnes réponses');
   if (p.page_quittee) pbs.push('page quittée');
   if (c.sans > 12) pbs.push(c.sans + ' sans réponse');
   if (p.rotations_portrait) pbs.push('téléphone tourné en cours de route');
@@ -302,9 +330,12 @@ function ligne(p) {
     '<td>' + esc(new Date(p.recu_le).toLocaleString('fr-FR')) + '</td>' +
     '<td><b>' + esc(p.code_participant) + '</b>' +
       (p.doublon_signale ? '<span class="tag doublon">doublon</span>' : '') + '</td>' +
+    '<td>' + esc(GROUPES[p.groupe] || '—') + '</td>' +
     '<td>' + p.semaine + '</td>' +
     '<td>' + esc(MOMENTS[p.moment] || p.moment) + '</td>' +
     '<td' + (c.test !== 120 ? ' class="pb"' : '') + '>' + c.test + ' / 120</td>' +
+    '<td' + (c.pct !== null && c.pct < 70 ? ' class="pb"' : '') + '>' +
+      (c.pct === null ? '—' : c.pct + ' %') + '</td>' +
     '<td' + (c.sans > 12 ? ' class="pb"' : '') + '>' + c.sans + '</td>' +
     '<td' + (p.sorties_page ? ' class="pb"' : '') + '>' + p.sorties_page +
       (p.ms_hors_page ? ' (' + Math.round(p.ms_hors_page / 1000) + ' s)' : '') + '</td>' +
@@ -318,7 +349,7 @@ function ligne(p) {
    Export CSV : une ligne par essai, aucune donnée retirée.
    ------------------------------------------------------------------ */
 const COLONNES = [
-  'code_participant', 'semaine', 'moment', 'passation_id', 'est_test', 'doublon_signale',
+  'code_participant', 'groupe', 'semaine', 'moment', 'passation_id', 'est_test', 'doublon_signale',
   'debut_le', 'fin_le', 'recu_le', 'version_test', 'graine',
   'phase', 'essai', 'bloc', 'type', 'cible', 'flanqueurs',
   'reponse', 'correct', 'tr_ms', 'sans_reponse',
@@ -423,6 +454,7 @@ function demarrer() {
   $('#btnCsv').addEventListener('click', exporterCsv);
   $('#filtreMode').addEventListener('change', afficher);
   $('#filtreCode').addEventListener('change', afficher);
+  $('#filtreGroupe').addEventListener('change', afficher);
   $('#btnQr').addEventListener('click', afficherQr);
   $('#btnImprimerQr').addEventListener('click', () => window.print());
 

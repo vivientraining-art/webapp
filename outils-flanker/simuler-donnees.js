@@ -18,10 +18,11 @@ const N_PARTICIPANTS = 4;
 const SEMAINES = [0, 1];
 const MOMENTS = ['pre', 'post'];
 const MARQUE = 'SIMULATION-NE-PAS-ANALYSER';
+const GROUPES = ['milly', 'boutigny', 'gironville'];
 
 /* Mêmes colonnes que l'export de flanker-export.html. */
 const COLONNES = [
-  'code_participant', 'semaine', 'moment', 'passation_id', 'est_test', 'doublon_signale',
+  'code_participant', 'groupe', 'semaine', 'moment', 'passation_id', 'est_test', 'doublon_signale',
   'debut_le', 'fin_le', 'recu_le', 'version_test', 'graine',
   'phase', 'essai', 'bloc', 'type', 'cible', 'flanqueurs',
   'reponse', 'correct', 'tr_ms', 'sans_reponse',
@@ -59,6 +60,7 @@ let depart = Date.parse('2026-01-12T18:30:00Z');
 for (let p = 1; p <= N_PARTICIPANTS; p++) {
   const code = 'SIM' + String(p).padStart(2, '0');
   const app = APPAREILS[(p - 1) % APPAREILS.length];
+  const groupe = GROUPES[(p - 1) % GROUPES.length];
   // Chaque participant a son niveau de base et sa sensibilité au conflit.
   const base = 430 + p * 25;
   const effetFlanker = 45 + p * 8;
@@ -105,7 +107,7 @@ for (let p = 1; p <= N_PARTICIPANTS; p++) {
         horloge += 500;
 
         const donnees = {
-          code_participant: code, semaine: semaine, moment: moment,
+          code_participant: code, groupe: groupe, semaine: semaine, moment: moment,
           passation_id: id, est_test: true, doublon_signale: false,
           debut_le: debut.toISOString(), fin_le: fin.toISOString(), recu_le: fin.toISOString(),
           version_test: MARQUE, graine: graine,

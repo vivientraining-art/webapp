@@ -64,8 +64,17 @@ exemple `ardoise-citron-balise-47`. Une vingtaine de caractères suffit.
    insert into public.flanker_reglages (cle, valeur) values ('cle_etude', 'CHANGE-MOI')
    ```
    et remplace `CHANGE-MOI` par ta clé. **Cette ligne-là seulement.**
-4. Clique sur **Run**.
-5. En bas, plusieurs petits tableaux s'affichent. **Toutes les colonnes « ok »
+4. Plus bas, partie **2.4**, remplace les listes d'exemple par tes vraies
+   attributions de groupe :
+   ```sql
+   update public.flanker_codes set groupe = 'milly'
+     where code in ('P01', 'P02', 'P03');
+   ```
+   Tu peux laisser les exemples pour l'instant et revenir corriger cette
+   partie plus tard : le script est rejouable, et un code sans groupe
+   fonctionne quand même.
+5. Clique sur **Run**.
+6. En bas, plusieurs petits tableaux s'affichent. **Toutes les colonnes « ok »
    doivent dire `true`.** Le dernier indique `mode = test` : c'est voulu.
 
 Si quelque chose dit `false`, ne continue pas : envoie-moi le message d'erreur.
@@ -107,6 +116,33 @@ jamais dans ces fichiers.** Seulement ces deux valeurs publiques.
 Le QR est fabriqué dans ton navigateur : la clé n'est envoyée à personne et
 n'est pas enregistrée. Mais le QR **contient** la clé : traite-le comme la clé
 elle-même, ne le publie pas et ne l'envoie pas par message.
+
+---
+
+## 2 bis. Le groupe, et pourquoi il n'est pas demandé en séance
+
+Chaque participant appartient à un seul groupe et y reste les trois
+semaines. Le groupe est donc rangé **avec le code**, dans la partie 2.4 du
+script, et la base le recopie toute seule sur chaque passation. Le
+participant n'a rien à saisir de plus — ton créneau de 5 minutes est déjà
+assez serré comme ça — et aucune erreur d'étiquetage n'est possible.
+
+| Groupe | Créneau | Familiarisation | Semaines 1, 2, 3 | Rattrapage |
+|---|---|---|---|---|
+| Milly | lundi 20h–21h | 22 février | 1, 8, 15 mars | 22 mars |
+| Boutigny | mardi 20h–21h | 23 février | 2, 9, 16 mars | 23 mars |
+| Gironville | jeudi 20h30–21h30 | 25 février | 4, 11, 18 mars | 25 mars |
+
+**Ce qui est enregistré, c'est le groupe, jamais la condition.** Le carré
+latin qui relie (groupe, semaine) à résistance / aérobie / mobilité reste
+dans ton protocole, hors de la base. Les données brutes ne disent donc
+jamais quelle séance a été faite : tu continues d'analyser sur des
+conditions codées, comme ton protocole le prévoit, et tu colles
+l'étiquette au dernier moment.
+
+Un groupe enregistré est **figé**. Si tu corriges le groupe d'un code plus
+tard, les passations déjà reçues gardent la valeur qu'elles avaient : une
+correction ne réécrit jamais le passé.
 
 ---
 
@@ -196,6 +232,7 @@ c'est à l'analyse de décider quoi écarter, pas au logiciel.
 | Colonne | Contenu |
 |---|---|
 | `code_participant`, `semaine`, `moment` | L'identification de la passation |
+| `groupe` | `milly`, `boutigny` ou `gironville`, recopié depuis la liste des codes |
 | `passation_id` | Identifiant unique de la passation |
 | `est_test` | 1 = donnée d'essai, 0 = donnée d'étude |
 | `doublon_signale` | 1 si une passation identique existait déjà |
@@ -331,6 +368,9 @@ passation**, une fois sur iPhone (Safari) et une fois sur Android (Chrome).
 - [ ] Exporter le CSV et vérifier qu'il y a bien **120 lignes de test**.
 - [ ] Vérifier que la colonne `est_test` vaut **1** (tant que tu n'as pas donné
       le feu vert).
+- [ ] Vérifier que la colonne `groupe` est bien remplie, et avec le bon groupe.
+- [ ] Vérifier le taux de **bonnes réponses** affiché : ton protocole exclut
+      une passation sous 70 %.
 
 ### Le test qui compte vraiment
 
@@ -378,6 +418,11 @@ Autres points non vérifiables d'ici :
 ---
 
 ## 9. Avant la première vraie passation
+
+**Dates à tenir**, d'après ton protocole v3 : protocole figé le 5 février,
+validation technique et consentements du 22 au 26 février, familiarisation
+du 22 au 25 février selon le groupe. Le Flanker doit donc être testé sur
+de vrais téléphones **en janvier**, pas en février.
 
 Ce qui ne relève pas du logiciel, mais sans quoi l'étude ne tient pas :
 

@@ -38,6 +38,10 @@ create table if not exists public.flanker_passations (
   id                  uuid primary key,
   est_test            boolean     not null,
   code_participant    text        not null,
+  -- Recopié depuis flanker_codes au moment de l'enregistrement : la page
+  -- ne l'envoie pas et ne peut donc pas se tromper. Figé une fois écrit,
+  -- même si le groupe du participant était corrigé plus tard.
+  groupe              text,
   semaine             smallint    not null check (semaine between 0 and 3),
   moment              text        not null check (moment in ('familiarisation_1', 'familiarisation_2', 'pre', 'post')),
   doublon_signale     boolean     not null default false,
@@ -103,8 +107,27 @@ create table if not exists public.flanker_reglages (
 
 create table if not exists public.flanker_codes (
   code   text primary key check (code ~ '^[A-Za-z0-9_-]{1,20}$'),
+  -- Le groupe (créneau) du participant. Il ne change pas pendant l'étude,
+  -- donc on le range ici plutôt que de le redemander à chaque séance :
+  -- rien à saisir en salle, et aucune erreur d'étiquetage possible.
+  -- C'est le groupe qui est enregistré, pas la condition : le carré latin
+  -- reste dans ton protocole, donc les données brutes ne disent jamais
+  -- « résistance » ou « aérobie », et ton insu est préservé.
+  groupe text check (groupe in ('milly', 'boutigny', 'gironville')),
   actif  boolean not null default true
 );
+
+-- Rejouable : ajoute les colonnes si les tables existent déjà sans elles.
+alter table public.flanker_codes      add column if not exists groupe text;
+alter table public.flanker_passations add column if not exists groupe text;
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'flanker_codes_groupe_check') then
+    alter table public.flanker_codes
+      add constraint flanker_codes_groupe_check
+      check (groupe in ('milly', 'boutigny', 'gironville'));
+  end if;
+end $$;
 
 
 -- =====================================================================
@@ -142,6 +165,23 @@ on conflict (cle) do nothing;
 insert into public.flanker_codes (code)
 select 'P' || lpad(g::text, 2, '0') from generate_series(1, 40) as g
 on conflict (code) do nothing;
+
+-- ------------------------------------------------------------------
+-- 2.4) Le groupe de chaque participant
+--      ⚠ À REMPLIR quand tu auras attribué les codes, avant la
+--      familiarisation du 22 février. Un code sans groupe fonctionne
+--      quand même : la colonne reste simplement vide dans l'export.
+--
+--      Remplace les listes ci-dessous par tes vraies attributions.
+--      Rejouable : relancer le script corrige les groupes sans rien
+--      casser ni toucher aux passations déjà reçues.
+-- ------------------------------------------------------------------
+update public.flanker_codes set groupe = 'milly'
+  where code in ('P01', 'P02', 'P03');          -- lundi 20h–21h
+update public.flanker_codes set groupe = 'boutigny'
+  where code in ('P04', 'P05', 'P06');          -- mardi 20h–21h
+update public.flanker_codes set groupe = 'gironville'
+  where code in ('P07', 'P08', 'P09');          -- jeudi 20h30–21h30
 
 
 -- =====================================================================
@@ -296,6 +336,7 @@ declare
   v_code  text;
   v_sem   smallint;
   v_mom   text;
+  v_grp   text;
   doublon boolean;
   deja    boolean;
 begin
@@ -313,7 +354,9 @@ begin
   v_sem  := (p_passation ->> 'semaine')::smallint;
   v_mom  := p_passation ->> 'moment';
 
-  if not exists (select 1 from public.flanker_codes c where c.code = v_code and c.actif) then
+  select c.groupe into v_grp
+    from public.flanker_codes c where c.code = v_code and c.actif;
+  if not found then
     raise exception 'code_participant_inconnu';
   end if;
 
@@ -336,13 +379,13 @@ begin
   );
 
   insert into public.flanker_passations (
-    id, est_test, code_participant, semaine, moment, doublon_signale,
+    id, est_test, code_participant, groupe, semaine, moment, doublon_signale,
     debut_le, fin_le, version_test, graine,
     appareil, navigateur, plateforme, ecran_largeur, ecran_hauteur, pixels_par_point,
     largeur_fleches_px, page_quittee, sorties_page, ms_hors_page, rotations_portrait
   )
   values (
-    pid, test, v_code, v_sem, v_mom, doublon,
+    pid, test, v_code, v_grp, v_sem, v_mom, doublon,
     (p_passation ->> 'debut_le')::timestamptz,
     (p_passation ->> 'fin_le')::timestamptz,
     p_passation ->> 'version_test',
