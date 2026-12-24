@@ -186,10 +186,15 @@ on conflict (cle) do update set valeur = excluded.valeur, maj = now()
 --        Boutigny (mardi)     → B01, B02, B03…
 --        Gironville (jeudi)   → G01, G02, G03…
 --
---      Tu n'as donc aucune liste à tenir : remplace les trois nombres
---      ci-dessous par tes effectifs, en prenant large (quelques codes
---      en trop ne gênent pas, un code manquant le soir d'une séance,
---      si). Un code absent de cette table est refusé par la base.
+--      Tu n'as donc aucune liste à tenir : les trois nombres ci-dessous
+--      sont tes effectifs (Milly 12, Boutigny 13, Gironville 12).
+--      Un code absent de cette table est refusé par la base.
+--
+--      Mieux vaut coller à l'effectif réel que prendre large : chaque
+--      code en trop allonge la liste déroulante du participant, donc
+--      augmente le risque qu'il se trompe de code. Si quelqu'un arrive
+--      en cours de route, augmente le nombre et relance le script : ça
+--      prend trente secondes et rien n'est perdu.
 --
 --      La lettre révèle le cours, jamais la condition : le carré latin
 --      reste dans ton protocole, donc ton insu n'est pas entamé.
@@ -206,11 +211,11 @@ on conflict (cle) do update set valeur = excluded.valeur, maj = now()
 --        update public.flanker_codes set actif = false where code = 'M12';
 -- ------------------------------------------------------------------
 insert into public.flanker_codes (code, groupe)
-select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 15) as g
+select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 12) as g
 union all
-select 'B' || lpad(g::text, 2, '0'), 'boutigny'   from generate_series(1, 15) as g
+select 'B' || lpad(g::text, 2, '0'), 'boutigny'   from generate_series(1, 13) as g
 union all
-select 'G' || lpad(g::text, 2, '0'), 'gironville' from generate_series(1, 15) as g
+select 'G' || lpad(g::text, 2, '0'), 'gironville' from generate_series(1, 12) as g
 on conflict (code) do update set groupe = excluded.groupe, actif = true;
 
 
