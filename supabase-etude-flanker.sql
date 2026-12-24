@@ -16,6 +16,18 @@
 --  application, sous la responsabilité du chercheur.
 --
 --  Ce script est rejouable : on peut le relancer sans rien casser.
+--
+--  ┌───────────────────────────────────────────────────────────────┐
+--  │  TOUT CE QUE TU DOIS REMPLIR EST DANS LA PARTIE 2.            │
+--  │  Deux endroits, pas un de plus :                              │
+--  │    • 2.2 — ta clé d'étude                                     │
+--  │    • 2.3 — tes effectifs par groupe (trois nombres)           │
+--  │  Le reste du fichier ne se touche pas.                        │
+--  │                                                               │
+--  │  ⚠ N'utilise PAS « remplacer tout » : le texte à remplacer    │
+--  │    apparaît aussi dans les vérifications, qui servent         │
+--  │    justement à contrôler que tu l'as bien changé.             │
+--  └───────────────────────────────────────────────────────────────┘
 -- =====================================================================
 
 
@@ -147,41 +159,59 @@ insert into public.flanker_reglages (cle, valeur) values ('mode', 'test')
 on conflict (cle) do nothing;
 
 -- ------------------------------------------------------------------
--- 2.2) La clé d'étude
---      ⚠ Remplace 'CHANGE-MOI' par ta vraie clé avant d'exécuter ce
---      script. Choisis-la longue et sans sens (le guide explique
---      comment en tirer une). Elle n'est écrite nulle part ailleurs :
---      ni dans le dépôt, ni dans une page, ni dans une conversation.
--- ------------------------------------------------------------------
-insert into public.flanker_reglages (cle, valeur) values ('cle_etude', 'CHANGE-MOI')
-on conflict (cle) do nothing;
-
--- ------------------------------------------------------------------
--- 2.3) Les codes participants autorisés : P01 à P40.
---      Un code absent de cette liste est refusé par la base.
---      Pour en retirer un plus tard :
---        update public.flanker_codes set actif = false where code = 'P12';
--- ------------------------------------------------------------------
-insert into public.flanker_codes (code)
-select 'P' || lpad(g::text, 2, '0') from generate_series(1, 40) as g
-on conflict (code) do nothing;
-
--- ------------------------------------------------------------------
--- 2.4) Le groupe de chaque participant
---      ⚠ À REMPLIR quand tu auras attribué les codes, avant la
---      familiarisation du 22 février. Un code sans groupe fonctionne
---      quand même : la colonne reste simplement vide dans l'export.
+-- 2.2) TA CLÉ D'ÉTUDE  ←←← À REMPLIR (1 sur 2)
 --
---      Remplace les listes ci-dessous par tes vraies attributions.
---      Rejouable : relancer le script corrige les groupes sans rien
---      casser ni toucher aux passations déjà reçues.
+--      Remplace METS-TA-CLE-ICI ci-dessous, en gardant les apostrophes.
+--      Longue et sans signification : trois mots sans rapport et deux
+--      chiffres font l'affaire (ardoise-citron-balise-47).
+--
+--      Elle n'est écrite nulle part ailleurs : ni dans le dépôt, ni
+--      dans une page, ni dans une conversation. Mets-la dans ton
+--      gestionnaire de mots de passe tout de suite.
 -- ------------------------------------------------------------------
-update public.flanker_codes set groupe = 'milly'
-  where code in ('P01', 'P02', 'P03');          -- lundi 20h–21h
-update public.flanker_codes set groupe = 'boutigny'
-  where code in ('P04', 'P05', 'P06');          -- mardi 20h–21h
-update public.flanker_codes set groupe = 'gironville'
-  where code in ('P07', 'P08', 'P09');          -- jeudi 20h30–21h30
+insert into public.flanker_reglages (cle, valeur)
+values ('cle_etude', 'METS-TA-CLE-ICI')
+-- Si tu relances le script plus tard, ta vraie clé est remplacée par la
+-- nouvelle — mais JAMAIS par le texte d'exemple si tu as oublié de le
+-- changer. La comparaison porte sur une empreinte, qu'un « remplacer
+-- tout » ne peut pas atteindre.
+on conflict (cle) do update set valeur = excluded.valeur, maj = now()
+  where md5(excluded.valeur) <> 'b6e27b4a989ed37e1dc024619e6f20ac';
+
+-- ------------------------------------------------------------------
+-- 2.3) TES EFFECTIFS PAR GROUPE  ←←← À REMPLIR (2 sur 2)
+--
+--      La première lettre du code dit le groupe :
+--        Milly (lundi)        → M01, M02, M03…
+--        Boutigny (mardi)     → B01, B02, B03…
+--        Gironville (jeudi)   → G01, G02, G03…
+--
+--      Tu n'as donc aucune liste à tenir : remplace les trois nombres
+--      ci-dessous par tes effectifs, en prenant large (quelques codes
+--      en trop ne gênent pas, un code manquant le soir d'une séance,
+--      si). Un code absent de cette table est refusé par la base.
+--
+--      La lettre révèle le cours, jamais la condition : le carré latin
+--      reste dans ton protocole, donc ton insu n'est pas entamé.
+--
+--      Rejouable : relancer le script avec d'autres nombres ajoute les
+--      codes manquants et corrige les groupes, sans toucher aux
+--      passations déjà reçues.
+--
+--      Si quelqu'un change de cours en cours d'étude (ce que ton
+--      protocole exclut), corrige-le à la main :
+--        update public.flanker_codes set groupe = 'milly' where code = 'B07';
+--
+--      Pour retirer un code :
+--        update public.flanker_codes set actif = false where code = 'M12';
+-- ------------------------------------------------------------------
+insert into public.flanker_codes (code, groupe)
+select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 15) as g
+union all
+select 'B' || lpad(g::text, 2, '0'), 'boutigny'   from generate_series(1, 15) as g
+union all
+select 'G' || lpad(g::text, 2, '0'), 'gironville' from generate_series(1, 15) as g
+on conflict (code) do update set groupe = excluded.groupe, actif = true;
 
 
 -- =====================================================================
@@ -238,7 +268,9 @@ security definer
 set search_path = public
 as $$
   select p_cle is not null
-     and r.valeur <> 'CHANGE-MOI'
+     -- Tant que la clé d'exemple est en place, rien n'est accepté :
+     -- une base mal configurée refuse tout plutôt que d'ouvrir.
+     and md5(r.valeur) <> 'b6e27b4a989ed37e1dc024619e6f20ac'
      and md5(p_cle) = md5(r.valeur)
     from public.flanker_reglages r
    where r.cle = 'cle_etude';
@@ -450,13 +482,21 @@ select 'Les 4 tables existent' as verification,
  where table_schema = 'public'
    and table_name in ('flanker_passations', 'flanker_essais', 'flanker_reglages', 'flanker_codes');
 
+-- La comparaison porte sur l'empreinte du texte d'exemple, et non sur le
+-- texte lui-même : un « remplacer tout » malheureux ne peut pas faire
+-- mentir cette vérification.
 select 'La clé d''étude a été changée' as verification,
-       valeur <> 'CHANGE-MOI' as ok
+       md5(valeur) <> 'b6e27b4a989ed37e1dc024619e6f20ac'
+         and length(valeur) >= 10 as ok
   from public.flanker_reglages where cle = 'cle_etude';
 
-select 'Les 40 codes sont en place' as verification,
-       count(*) = 40 as ok
+select 'Chaque code actif a bien un groupe' as verification,
+       count(*) filter (where groupe is null) = 0 as ok
   from public.flanker_codes where actif;
+
+select coalesce(groupe, '(sans groupe)') as groupe,
+       count(*) as codes_disponibles
+  from public.flanker_codes where actif group by groupe order by groupe;
 
 -- La page publique ne peut QUE ajouter : ces quatre lignes le prouvent.
 select 'La page publique ne peut pas lire les passations'     as verification,

@@ -59,23 +59,27 @@ exemple `ardoise-citron-balise-47`. Une vingtaine de caractères suffit.
 1. Dans ton projet d'étude : menu de gauche → **SQL Editor** → **New query**.
 2. Ouvre `supabase-etude-flanker.sql` et copie **tout** son contenu dans
    l'éditeur.
-3. Cherche la ligne :
+3. **Tout ce que tu dois remplir est dans la partie 2, et nulle part
+   ailleurs.** Deux endroits :
+
+   **2.2 — ta clé.** Remplace `METS-TA-CLE-ICI` par la clé choisie à
+   l'étape 2, en gardant les apostrophes :
    ```sql
-   insert into public.flanker_reglages (cle, valeur) values ('cle_etude', 'CHANGE-MOI')
+   values ('cle_etude', 'ardoise-citron-balise-47')
    ```
-   et remplace `CHANGE-MOI` par ta clé. **Cette ligne-là seulement.**
-4. Plus bas, partie **2.4**, remplace les listes d'exemple par tes vraies
-   attributions de groupe :
+
+   **2.3 — tes effectifs.** Remplace les trois `15` par le nombre de
+   personnes de chaque groupe, en prenant large :
    ```sql
-   update public.flanker_codes set groupe = 'milly'
-     where code in ('P01', 'P02', 'P03');
+   select 'M' || lpad(g::text, 2, '0'), 'milly'      from generate_series(1, 15) as g
    ```
-   Tu peux laisser les exemples pour l'instant et revenir corriger cette
-   partie plus tard : le script est rejouable, et un code sans groupe
-   fonctionne quand même.
-5. Clique sur **Run**.
-6. En bas, plusieurs petits tableaux s'affichent. **Toutes les colonnes « ok »
-   doivent dire `true`.** Le dernier indique `mode = test` : c'est voulu.
+   La première lettre du code dit le groupe : `M` pour Milly, `B` pour
+   Boutigny, `G` pour Gironville. Tu n'as donc aucune liste de codes à
+   tenir.
+4. Clique sur **Run**.
+5. En bas, plusieurs petits tableaux s'affichent. **Toutes les colonnes « ok »
+   doivent dire `true`.** Un tableau récapitule les codes disponibles par
+   groupe, et le dernier indique `mode = test` : c'est voulu.
 
 Si quelque chose dit `false`, ne continue pas : envoie-moi le message d'erreur.
 
@@ -122,10 +126,13 @@ elle-même, ne le publie pas et ne l'envoie pas par message.
 ## 2 bis. Le groupe, et pourquoi il n'est pas demandé en séance
 
 Chaque participant appartient à un seul groupe et y reste les trois
-semaines. Le groupe est donc rangé **avec le code**, dans la partie 2.4 du
-script, et la base le recopie toute seule sur chaque passation. Le
-participant n'a rien à saisir de plus — ton créneau de 5 minutes est déjà
-assez serré comme ça — et aucune erreur d'étiquetage n'est possible.
+semaines. Le groupe est donc **dans la première lettre de son code** :
+`M01` est à Milly, `B04` à Boutigny, `G12` à Gironville. La base le
+recopie toute seule sur chaque passation. Le participant n'a rien à
+saisir de plus — ton créneau de 5 minutes est déjà assez serré comme ça —
+et aucune erreur d'étiquetage n'est possible.
+
+La lettre révèle le cours, jamais la condition faite ce jour-là.
 
 | Groupe | Créneau | Familiarisation | Semaines 1, 2, 3 | Rattrapage |
 |---|---|---|---|---|
