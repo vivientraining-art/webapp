@@ -105,7 +105,10 @@ const SECTIONS = [
     ['squat', 'Squat', 'kg, 1RM estimé', [0, 150]], ['dc', 'Développé couché', 'kg, 1RM estimé', [0, 120]], ['rdl', 'RDL', 'kg, 1RM estimé', [0, 160]]] },
   { titre: 'Endurance de force', sous: 'maximum de répétitions', c: 'var(--sky)', ind: [
     ['pompes:jambes tendues', 'Pompes jambes tendues', 'répétitions', [0, 50]], ['pompes:genoux avec gainage', 'Pompes genoux, gainage', 'répétitions', [0, 50]],
-    ['pompes:genoux sans gainage', 'Pompes genoux', 'répétitions', [0, 50]], ['wallsit', 'Wall-sit', 'secondes (plafond 300)', [0, 300]]] },
+    ['pompes:genoux sans gainage', 'Pompes genoux', 'répétitions', [0, 50]], ['wallsit', 'Wall-sit', 'secondes (plafond 300)', [0, 300]],
+    /* Les deux ateliers à la barre. Leur nombre de répétitions dépend de la charge, affichée sous la moyenne ;
+       ceux qui ont changé de charge entre deux tests sont comptés comme les autres, mais signalés (migration 18). */
+    ['rowing_reps', 'Rowing barre', 'répétitions', [0, 50]], ['rdl_reps', 'RDL barre', 'répétitions', [0, 50]]] },
 ];
 
 /* Jauge sur une échelle fixe propre à chaque test (de 0 au haut de l'échelle), pour que la largeur de la bande
@@ -126,6 +129,7 @@ function videHtml(d, def, color) {
   const [cle, titre, unit] = def, asso = (d.stats || []).filter(s => s.scope === 'asso');
   const txt = ['squat', 'dc', 'rdl'].includes(cle) && !asso.some(s => ['squat', 'dc', 'rdl'].includes(s.cle)) ? 'avec la séance de tests de force max'
     : ['amrap_intensite', 'hrr60'].includes(cle) ? 'pas encore 5 mesures de FC valides (capteur cardiaque)'
+    : ['rowing_reps', 'rdl_reps'].includes(cle) && !asso.some(s => ['rowing_reps', 'rdl_reps'].includes(s.cle)) ? 'exécute la migration 18 dans Supabase'
     : 'pas encore 5 personnes testées';
   return '<article class="card vide" style="--c:' + color + '"><h3>' + esc(titre) + ' <span>· ' + esc(unit) + '</span></h3>' +
     '<div class="avenir">À venir</div><div class="meta">' + txt + '</div></article>';
@@ -152,11 +156,15 @@ function cardHtml(d, def, color) {
   if (ev && !neutre) {
     const p = ev.progres / ev.n * 100, s = ev.stable / ev.n * 100, b = ev.baisse / ev.n * 100;
     prog = '<div class="pbar" title="progrès net · stable · baisse"><i style="width:' + p + '%;background:var(--up)"></i><i style="width:' + s + '%;background:#CFC6B4"></i>' +
-      '<i style="width:' + b + '%;background:#E3A08E"></i></div><span class="chip">' + ev.progres + ' sur ' + ev.n + ' en progrès net</span>';
+      '<i style="width:' + b + '%;background:#E3A08E"></i></div><span class="chip">' + ev.progres + ' sur ' + ev.n + ' en progrès net</span>' +
+      /* Ateliers à la barre : on signale ceux qui n'ont pas soulevé la même charge aux deux tests, sans les écarter. */
+      (ev.charge_changee ? '<span class="chip">dont ' + ev.charge_changee + ' à charge différente</span>' : '');
   }
   return '<article class="card" style="--c:' + color + '"><h3>' + esc(titre) + ' <span>· ' + esc(unit) + '</span></h3>' +
     '<div class="val"><b>' + fr(r1(m)) + '</b>' + (sd ? '<span class="sd">± ' + fr(r1(sd)) + '</span>' : '') + '</div>' +
-    '<div class="meta">au ' + last.pt + ', ' + last.n + ' pers.' + (sd ? ' · 2 sur 3 entre ' + fr(r1(Math.max(0, m - sd))) + ' et ' + fr(r1(m + sd)) : '') + '</div>' +
+    '<div class="meta">au ' + last.pt + ', ' + last.n + ' pers.' + (sd ? ' · 2 sur 3 entre ' + fr(r1(Math.max(0, m - sd))) + ' et ' + fr(r1(m + sd)) : '') +
+    /* Ateliers à la barre : des répétitions ne veulent rien dire sans la charge soulevée. */
+    (last.charge_mediane != null ? ' · charge médiane ' + fr(r1(Number(last.charge_mediane))) + ' kg' : '') + '</div>' +
     gauge(m, sd, ech) + evo + prog + '</article>';
 }
 
@@ -185,7 +193,8 @@ function render(d) {
       'Chaque carte montre la moyenne ± l’écart-type : la bande colorée couvre environ 2 personnes sur 3, le point est la moyenne.</p>' +
     (sections || '<div class="msg">Pas encore assez de personnes testées pour afficher des statistiques (5 au minimum par test).</div>') +
     '<p class="foot">Statistiques anonymes de tous les adhérents testés : aucune valeur individuelle, aucun classement, rien en dessous de 5 personnes. ' +
-      '« En progrès net » : au-delà de la variabilité normale du test, entre le premier et le dernier test de chacun, dans les mêmes conditions. ' +
+      '« En progrès net » : au-delà de la variabilité normale du test, entre le premier et le dernier test de chacun. ' +
+      'Pour le rowing et le RDL, ceux qui n’ont pas soulevé la même charge aux deux tests sont comptés comme les autres, mais signalés sous la carte. ' +
       '1RM estimé depuis un test à 5 répétitions (Brzycki). Intensité : FC moyenne de l’AMRAP en % de la FC max.</p>';
 }
 
