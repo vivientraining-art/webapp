@@ -65,9 +65,23 @@
      aucun retard imprévisible au moment qui compte. */
   #zoneStim svg{position:absolute;width:min(88vw,640px);height:auto;visibility:hidden}
   #zoneStim svg .trait{fill:var(--noir-tache)}
-  #messageTache{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);
-    text-align:center;font-size:clamp(1.3rem,5vw,2rem);font-weight:700;color:var(--noir-tache);
-    visibility:hidden;padding:0 20px;line-height:1.35}
+  /* En paysage sur un téléphone, c'est la HAUTEUR qui manque, pas la
+     largeur : dimensionner en vw donnait un texte énorme qui débordait
+     de l'écran et poussait le bouton sous les boutons de réponse. */
+  #messageTache{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:1rem;
+    text-align:center;font-size:clamp(1.05rem,4.4vh,1.8rem);font-weight:700;
+    color:var(--noir-tache);visibility:hidden;padding:12px 24px;line-height:1.3;
+    overflow-y:auto;overscroll-behavior:contain}
+  #messageTache .txt{max-width:40em}
+  /* Le retour « Juste / Faux » n'est qu'un mot : il reste bien lisible. */
+  #messageTache.retour{font-size:clamp(1.8rem,9vh,3.2rem)}
+  #btnSuite{flex:0 0 auto;width:auto;font-size:clamp(.95rem,3.4vh,1.2rem);
+    padding:.7rem 2.2rem;background:#333;color:#fff;border:none;border-radius:12px;
+    font-weight:700;margin:0;touch-action:manipulation}
+  /* Pendant un écran de texte, les boutons de réponse ne servent à rien :
+     on les retire pour laisser toute la place au message. */
+  #scene.ecranTexte .rep{display:none}
   .rep{position:absolute;bottom:max(14px,env(safe-area-inset-bottom));height:30%;width:42%;
     background:#FFFFFF;border:2px solid #9A9A9A;border-radius:18px;margin:0;padding:0;
     display:flex;align-items:center;justify-content:center;touch-action:none}
@@ -230,7 +244,7 @@
      l'étude. Le modèle est enregistré avec les données.
    ===================================================================== */
 
-const VERSION = 'flanker-1.1.0';
+const VERSION = 'flanker-1.1.1';
 
 /* L'adresse et la clé publique du projet d'étude.
    Cette clé-ci n'est PAS un secret : c'est l'identifiant public du
@@ -345,8 +359,9 @@ const SCENE = {
   },
   message(txt) {
     const m = $('#messageTache');
-    if (txt == null) { m.style.visibility = 'hidden'; return; }
+    if (txt == null) { m.style.visibility = 'hidden'; m.classList.remove('retour'); return; }
     m.textContent = txt;
+    m.classList.add('retour');
     m.style.visibility = 'visible';
   },
   largeurReelle() {
@@ -803,12 +818,14 @@ function ecranMessage(html, bouton) {
     on_start: () => { SCENE.montrer(null); SCENE.message(null); },
     on_load: () => {
       const z = $('#messageTache');
-      z.innerHTML = html +
-        '<div style="margin-top:1.4rem"><button type="button" id="btnSuite" style="width:auto;padding:.8rem 2rem;background:#333">' +
-        esc(bouton) + '</button></div>';
+      z.classList.remove('retour');
+      z.innerHTML = '<div class="txt">' + html + '</div>' +
+        '<button type="button" id="btnSuite">' + esc(bouton) + '</button>';
       z.style.visibility = 'visible';
+      $('#scene').classList.add('ecranTexte');
       $('#btnSuite').addEventListener('click', () => {
         z.style.visibility = 'hidden'; z.innerHTML = '';
+        $('#scene').classList.remove('ecranTexte');
         const b = document.querySelector('#jspsychCache button');
         if (b) b.click();
       }, { once: true });

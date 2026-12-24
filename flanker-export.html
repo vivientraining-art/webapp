@@ -80,9 +80,9 @@
       <div>
         <label for="filtreMode">Données</label>
         <select id="filtreMode">
+          <option value="tous">Toutes</option>
           <option value="reel">Étude (réelles)</option>
           <option value="test">Essais (mode test)</option>
-          <option value="tous">Toutes</option>
         </select>
       </div>
       <div>
@@ -304,8 +304,16 @@ function filtrees() {
 
 function afficher() {
   const l = filtrees();
+  // Un tableau vide alors que des passations existent fait croire à une
+  // perte de données : on dit explicitement que c'est le filtre.
+  const masquees = passations.length - l.length;
+  const vide = masquees > 0
+    ? '<b class="pb">Aucune passation pour ce filtre</b>, mais ' + masquees +
+      ' passation' + (masquees > 1 ? 's sont masquées' : ' est masquée') +
+      ' par celui-ci. Choisis « Toutes » pour les voir.'
+    : 'Aucune passation reçue pour le moment.';
   $('#lignes').innerHTML = l.length ? l.map(ligne).join('') :
-    '<tr><td colspan="12" class="muted">Aucune passation pour ce filtre.</td></tr>';
+    '<tr><td colspan="12" class="muted">' + vide + '</td></tr>';
 
   const complets = l.filter(p => p._c.test === 120).length;
   const sousSeuil = l.filter(p => p._c.pct !== null && p._c.pct < 70).length;
