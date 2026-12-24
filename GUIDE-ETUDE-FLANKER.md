@@ -79,9 +79,12 @@ exemple `ardoise-citron-balise-47`. Une vingtaine de caractères suffit.
    Boutigny, `G` pour Gironville. Tu n'as donc aucune liste de codes à
    tenir.
 4. Clique sur **Run**.
-5. En bas, plusieurs petits tableaux s'affichent. **Toutes les colonnes « ok »
-   doivent dire `true`.** Un tableau récapitule les codes disponibles par
-   groupe, et le dernier indique `mode = test` : c'est voulu.
+5. En bas, un tableau de **dix lignes** s'affiche. **La colonne « ok » doit
+   dire `true` partout.** La colonne « details » dit quoi regarder si ce
+   n'est pas le cas. La dernière ligne indique `mode : test` : c'est voulu.
+
+   L'éditeur SQL de Supabase n'affiche que le résultat de la dernière
+   requête : c'est pourquoi les dix vérifications tiennent en une seule.
 
 Si quelque chose dit `false`, ne continue pas : envoie-moi le message d'erreur.
 
