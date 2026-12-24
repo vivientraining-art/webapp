@@ -485,47 +485,68 @@ grant execute on function public.flanker_enregistrer(text, jsonb, jsonb)       t
 --  PARTIE 4 — VÉRIFICATIONS (toutes les colonnes « ok » doivent être true)
 -- =====================================================================
 
-select 'Les 4 tables existent' as verification,
-       count(*) = 4 as ok
-  from information_schema.tables
- where table_schema = 'public'
-   and table_name in ('flanker_passations', 'flanker_essais', 'flanker_reglages', 'flanker_codes');
+-- ⚠ L'éditeur SQL de Supabase n'affiche QUE le résultat de la dernière
+--   requête. Toutes les vérifications tiennent donc en une seule, pour
+--   qu'elles s'affichent ensemble. La colonne « ok » doit dire true
+--   partout ; « details » explique quoi regarder si ce n'est pas le cas.
 
--- La comparaison porte sur l'empreinte du texte d'exemple, et non sur le
--- texte lui-même : un « remplacer tout » malheureux ne peut pas faire
--- mentir cette vérification.
-select 'La clé d''étude a été changée' as verification,
-       md5(valeur) <> 'b6e27b4a989ed37e1dc024619e6f20ac'
-         and length(valeur) >= 10 as ok
-  from public.flanker_reglages where cle = 'cle_etude';
+select * from (
+  select 1 as n, 'Les 4 tables existent' as verification,
+         (count(*) = 4)::text as ok,
+         count(*) || ' sur 4' as details
+    from information_schema.tables
+   where table_schema = 'public'
+     and table_name in ('flanker_passations', 'flanker_essais',
+                        'flanker_reglages', 'flanker_codes')
 
-select 'Chaque code actif a bien un groupe' as verification,
-       count(*) filter (where groupe is null) = 0 as ok
-  from public.flanker_codes where actif;
+  union all
+  -- La comparaison porte sur l'empreinte du texte d'exemple, et non sur
+  -- le texte lui-même : un « remplacer tout » malheureux ne peut pas
+  -- faire mentir cette vérification.
+  select 2, 'Ta clé d''étude est en place',
+         (md5(valeur) <> 'b6e27b4a989ed37e1dc024619e6f20ac'
+            and length(valeur) >= 10)::text,
+         case when md5(valeur) = 'b6e27b4a989ed37e1dc024619e6f20ac'
+                then 'le texte d''exemple est encore là : partie 2.2'
+              when length(valeur) < 10 then 'clé trop courte (moins de 10 signes)'
+              else length(valeur) || ' signes' end
+    from public.flanker_reglages where cle = 'cle_etude'
 
-select coalesce(groupe, '(sans groupe)') as groupe,
-       count(*) as codes_disponibles
-  from public.flanker_codes where actif group by groupe order by groupe;
+  union all
+  select 3, 'Chaque code actif a bien un cours',
+         (count(*) filter (where groupe is null) = 0)::text,
+         count(*) || ' codes au total'
+    from public.flanker_codes where actif
 
--- La page publique ne peut QUE ajouter : ces quatre lignes le prouvent.
-select 'La page publique ne peut pas lire les passations'     as verification,
-       not has_table_privilege('anon', 'public.flanker_passations', 'select') as ok
-union all
-select 'La page publique ne peut pas lire les essais',
-       not has_table_privilege('anon', 'public.flanker_essais', 'select')
-union all
-select 'La page publique ne peut pas modifier les essais',
-       not has_table_privilege('anon', 'public.flanker_essais', 'update')
-union all
-select 'La page publique ne peut pas supprimer les essais',
-       not has_table_privilege('anon', 'public.flanker_essais', 'delete')
-union all
-select 'La page publique ne peut pas lire la clé d''étude',
-       not has_table_privilege('anon', 'public.flanker_reglages', 'select');
+  union all
+  select 4, 'Effectifs par cours', 'true',
+         coalesce(string_agg(groupe || ' ' || n::text, ' · ' order by groupe), 'aucun')
+    from (select groupe, count(*) as n from public.flanker_codes
+           where actif and groupe is not null group by groupe) x
 
-select 'Mode en cours (doit être « test » avant ton feu vert)' as verification,
-       valeur as mode
-  from public.flanker_reglages where cle = 'mode';
+  union all
+  select 5, 'La page publique ne peut pas LIRE les passations',
+         (not has_table_privilege('anon', 'public.flanker_passations', 'select'))::text, ''
+  union all
+  select 6, 'La page publique ne peut pas LIRE les essais',
+         (not has_table_privilege('anon', 'public.flanker_essais', 'select'))::text, ''
+  union all
+  select 7, 'La page publique ne peut pas MODIFIER les essais',
+         (not has_table_privilege('anon', 'public.flanker_essais', 'update'))::text, ''
+  union all
+  select 8, 'La page publique ne peut pas SUPPRIMER les essais',
+         (not has_table_privilege('anon', 'public.flanker_essais', 'delete'))::text, ''
+  union all
+  select 9, 'La page publique ne peut pas LIRE ta clé',
+         (not has_table_privilege('anon', 'public.flanker_reglages', 'select'))::text, ''
+
+  union all
+  select 10, 'Mode en cours', (valeur = 'test')::text,
+         case when valeur = 'test'
+              then 'test : rien ne compte pour l''étude, c''est ce qu''il faut'
+              else 'RÉEL : l''étude est ouverte' end
+    from public.flanker_reglages where cle = 'mode'
+) v order by n;
 
 
 -- =====================================================================
